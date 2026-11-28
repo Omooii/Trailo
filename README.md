@@ -54,6 +54,12 @@ by test to have 12 unique, age-suitable items.
 - Camera first (`getUserMedia`, rear camera), with a file-upload fallback
   that works in any browser. Photos are downscaled on-device (max 640 px,
   JPEG ~0.72) and stored only in `localStorage` — they never leave the phone.
+- **Zoom (1–4×) in the camera modal.** The slider appears only while the
+  live camera is on. When the phone's camera reports hardware zoom, the
+  slider drives the real lens zoom (the photo is already zoomed). Otherwise
+  it is digital zoom: the preview is enlarged and the saved photo is the
+  centre crop of the frame — exactly what you see is what is saved.
+  Zoom resets to 1× every time the camera is closed.
 - If storage fills up, the app removes the oldest photos and tells you.
 
 ## State
@@ -73,6 +79,7 @@ change. Reload the page or close the browser mid-hunt and you can resume.
 | `app.js` | State machine, timer, camera, persistence |
 | `tests/unit.js` | Node unit tests: `node tests/unit.js` |
 | `tests/e2e.mjs` | Headless-Chrome end-to-end test (CDP, no deps): `node tests/e2e.mjs` |
+| `tests/e2e-zoom.mjs` | Zoom end-to-end test with a fake camera (CDP): `node tests/e2e-zoom.mjs` |
 | `tests/test-photo.png` | Test image used by the e2e photo-upload check |
 | `VERIFICATION.md` | What was tested and the results |
 
@@ -86,9 +93,12 @@ change. Reload the page or close the browser mid-hunt and you can resume.
 - **Photos live in `localStorage`.** A few dozen downscaled photos fit
   (each ~40–90 KB); very long games with many photos may hit the browser
   quota — the app drops the oldest photos first and warns you.
-- **Camera needs a real device.** The live camera path was verified to
-  *fail gracefully* (upload fallback) in headless Chrome, which has no
-  camera. It has not been tested on a physical phone camera yet.
+- **Camera verified on a physical phone** (28 Nov 2026, Android Chrome
+  via GitHub Pages): live preview and Snap both work. **Native hardware
+  zoom is not yet verified on a phone** — only the digital-zoom path was
+  tested end-to-end (headless fake camera, which reports no track zoom);
+  on a phone whose camera reports a zoom capability the slider drives the
+  real lens zoom instead, and that path still needs a real-phone check.
 - **No service worker.** If you open it over HTTP, the first load needs
   the network once; after that the open app works fully offline, and
   opening it as a `file://` works fully offline from the start.

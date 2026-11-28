@@ -157,7 +157,11 @@ p { margin: 0.4em 0; }
   background: #fff; border-radius: 16px; padding: 16px;
   width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
 }
-.modal video { width: 100%; border-radius: 12px; background: #000; }
+.modal video { width: 100%; border-radius: 12px; background: #000; display: block; }
+.video-wrap { overflow: hidden; border-radius: 12px; }
+.zoom-row { margin-top: 10px; }
+.zoom-row label { display: block; font-weight: 700; margin-bottom: 4px; }
+.zoom-row input[type="range"] { width: 100%; }
 .modal .row { display: flex; gap: 8px; margin-top: 10px; }
 .modal .row .btn { margin: 0; }
 

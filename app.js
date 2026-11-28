@@ -22,6 +22,9 @@
   var activeTeam = 0;    // team tab selected during the hunt
   var cameraStream = null;
   var cameraTarget = null; // {team, item}
+  var zoomLevel = 1;       // current zoom (1 = no zoom)
+  var zoomMode = null;     // "native" (camera hardware zoom) | "digital" (CSS + crop) | null
+  var zoomTrack = null;    // video track when native zoom is available
   var timerHandle = null;
   var toastHandle = null;
 
@@ -312,14 +315,84 @@
   }
 
   // ---------- camera ----------
-  function downscaleToDataURL(source, sourceW, sourceH, done) {
+  function downscaleToDataURL(source, sourceW, sourceH, done, crop) {
     var scale = Math.min(1, MAX_PHOTO_PX / Math.max(sourceW, sourceH));
     var canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(sourceW * scale));
     canvas.height = Math.max(1, Math.round(sourceH * scale));
     var ctx = canvas.getContext("2d");
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    if (crop) ctx.drawImage(source, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, canvas.width, canvas.height);
+    else ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     done(canvas.toDataURL("image/jpeg", JPEG_QUALITY));
+  }
+
+  // ---------- camera zoom ----------
+  // Slider range for the current mode, or null when zoom is not useful.
+  // Native zoom is capped at 4x (the slider's range); digital zoom is 1–4x.
+  function zoomRange() {
+    if (zoomMode === "native" && zoomTrack) {
+      var caps = null;
+      try { caps = zoomTrack.getCapabilities(); } catch (e) { caps = null; }
+      if (caps && caps.zoom) {
+        var min = Math.max(1, caps.zoom.min || 1);
+        var max = Math.min(4, caps.zoom.max || 1);
+        if (max > min) return { min: min, max: max, step: caps.zoom.step || 0.1 };
+      }
+      return null;
+    }
+    if (zoomMode === "digital") return { min: 1, max: 4, step: 0.1 };
+    return null;
+  }
+  function setupZoomSlider() {
+    var row = $("zoom-row");
+    var range = zoomRange();
+    if (!range && zoomMode === "native") {
+      // Native zoom turned out unusable — fall back to digital.
+      zoomMode = "digital"; zoomTrack = null;
+      range = zoomRange();
+    }
+    if (!range) { row.classList.add("hidden"); return; }
+    var slider = $("zoom-slider");
+    slider.min = String(range.min);
+    slider.max = String(range.max);
+    slider.step = String(range.step);
+    if (zoomLevel < range.min) zoomLevel = range.min;
+    if (zoomLevel > range.max) zoomLevel = range.max;
+    slider.value = String(zoomLevel);
+    $("zoom-label").textContent = zoomLevel.toFixed(1) + "×";
+    row.classList.remove("hidden");
+  }
+  function applyZoom(level) {
+    zoomLevel = level;
+    $("zoom-label").textContent = level.toFixed(1) + "×";
+    var slider = $("zoom-slider");
+    if (slider && parseFloat(slider.value) !== level) slider.value = String(level);
+    var video = $("camera-video");
+    if (zoomMode === "native" && zoomTrack) {
+      video.style.transform = "";
+      zoomTrack.applyConstraints({ advanced: [{ zoom: level }] }).catch(function () {
+        // Native zoom refused at runtime — fall back to digital zoom.
+        zoomMode = "digital"; zoomTrack = null;
+        setupZoomSlider();
+        applyZoom(level);
+        toast("Camera zoom is not available — using digital zoom instead.");
+      });
+    } else if (zoomMode === "digital") {
+      video.style.transform = level > 1 ? "scale(" + level + ")" : "";
+      video.style.transformOrigin = "center center";
+    }
+  }
+  function resetZoom() {
+    zoomLevel = 1;
+    zoomMode = null;
+    zoomTrack = null;
+    var video = $("camera-video");
+    video.style.transform = "";
+    var slider = $("zoom-slider");
+    if (slider) slider.value = "1";
+    var label = $("zoom-label");
+    if (label) label.textContent = "1.0×";
+    $("zoom-row").classList.add("hidden");
   }
   function attachPhoto(dataURL) {
     if (!cameraTarget) return;
@@ -339,6 +412,7 @@
     $("btn-snap").disabled = true;
     $("camera-video").classList.remove("hidden");
     $("btn-snap").classList.remove("hidden");
+    resetZoom();
     $("camera-modal").classList.remove("hidden");
     var video = $("camera-video");
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -347,16 +421,31 @@
           cameraStream = stream;
           video.srcObject = stream;
           $("btn-snap").disabled = false;
+          // Zoom: prefer the camera's own zoom when the track offers it
+          // (the photo is then already zoomed); otherwise digital zoom
+          // (preview scaled + centre crop at capture time).
+          var track = stream.getVideoTracks()[0];
+          zoomTrack = null; zoomMode = null;
+          if (track && track.getCapabilities) {
+            var caps = null;
+            try { caps = track.getCapabilities(); } catch (e) { caps = null; }
+            if (caps && caps.zoom && caps.zoom.max > 1) { zoomMode = "native"; zoomTrack = track; }
+            else zoomMode = "digital";
+          } else {
+            zoomMode = "digital";
+          }
+          setupZoomSlider();
         })
         .catch(function (err) {
           var msg = "Camera not available here (" + (err && err.name ? err.name : "no camera") + "). Use “Or upload a photo” below — it works everywhere.";
           var e = $("camera-error");
           e.textContent = msg;
           e.classList.remove("hidden");
-          // No live camera: hide the black video box and the Snap button so
-          // the upload path is the only (working) option shown.
+          // No live camera: hide the black video box, the Snap button and
+          // the zoom control so the upload path is the only option shown.
           video.classList.add("hidden");
           $("btn-snap").classList.add("hidden");
+          $("zoom-row").classList.add("hidden");
         });
     } else {
       var e2 = $("camera-error");
@@ -364,6 +453,7 @@
       e2.classList.remove("hidden");
       video.classList.add("hidden");
       $("btn-snap").classList.add("hidden");
+      $("zoom-row").classList.add("hidden");
     }
   }
   function closeCamera() {
@@ -375,6 +465,7 @@
     video.srcObject = null;
     $("camera-modal").classList.add("hidden");
     cameraTarget = null;
+    resetZoom();
   }
 
   // ---------- vote ----------
@@ -580,8 +671,19 @@
     $("btn-snap").onclick = function () {
       var video = $("camera-video");
       if (!video.videoWidth) { toast("Camera is not ready yet — try again in a second."); return; }
-      downscaleToDataURL(video, video.videoWidth, video.videoHeight, attachPhoto);
+      if (zoomMode === "digital" && zoomLevel > 1) {
+        // Digital zoom: crop the centre of the frame so the saved photo
+        // matches the zoomed preview (same window the user sees).
+        var crop = TRAILO_LOGIC.zoomCropRect(video.videoWidth, video.videoHeight, zoomLevel);
+        downscaleToDataURL(video, crop.sw, crop.sh, attachPhoto, crop);
+      } else {
+        // No zoom, or native zoom (the track already zooms the frame).
+        downscaleToDataURL(video, video.videoWidth, video.videoHeight, attachPhoto);
+      }
     };
+    $("zoom-slider").addEventListener("input", function (ev) {
+      applyZoom(parseFloat(ev.target.value) || 1);
+    });
     $("btn-camera-cancel").onclick = closeCamera;
     $("file-input").addEventListener("change", function (ev) {
       var file = ev.target.files && ev.target.files[0];

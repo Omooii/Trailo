@@ -82,12 +82,28 @@
     });
   }
 
+  // Digital zoom: the visible window is the centre 1/zoom of the frame.
+  // Returns the source rectangle to draw so the saved photo matches the
+  // zoomed preview. zoom <= 1 means the whole frame (no crop).
+  function zoomCropRect(w, h, zoom) {
+    if (!zoom || zoom <= 1) return { sx: 0, sy: 0, sw: w, sh: h };
+    var sw = Math.max(1, Math.round(w / zoom));
+    var sh = Math.max(1, Math.round(h / zoom));
+    return {
+      sx: Math.round((w - sw) / 2),
+      sy: Math.round((h - sh) / 2),
+      sw: sw,
+      sh: sh
+    };
+  }
+
   var api = {
     itemStatus: itemStatus,
     teamScore: teamScore,
     teamDisputes: teamDisputes,
     rankTeams: rankTeams,
-    pendingItems: pendingItems
+    pendingItems: pendingItems,
+    zoomCropRect: zoomCropRect
   };
   root.TRAILO_LOGIC = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
