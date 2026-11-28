@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Trailo — a new outdoor scavenger hunt for your group, ready in ten seconds. No accounts, no servers, fully offline.">
+<title>Trailo — Outdoor Scavenger Hunt</title>
+<style>
+/* Trailo — mobile-first, family-friendly. No external fonts or assets. */
+:root {
+  --green: #2f9e44;
+  --green-dark: #237032;
+  --sand: #fdf6e3;
+  --ink: #243020;
+  --muted: #6b7a63;
+  --card: #ffffff;
+  --line: #dfe8d8;
+  --amber: #f08c00;
+  --red: #e5484d;
+  --blue: #3e7bfa;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--sand);
+  color: var(--ink);
+  line-height: 1.45;
+}
+#app { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }
+h1 { font-size: 2rem; margin: 0.2em 0 0.1em; }
+h2 { font-size: 1.35rem; margin: 1.2em 0 0.4em; }
+h3 { font-size: 1.1rem; margin: 0.8em 0 0.3em; }
+p { margin: 0.4em 0; }
+.muted { color: var(--muted); font-size: 0.92rem; }
+.center { text-align: center; }
+.logo { font-size: 3rem; line-height: 1; }
+.tagline { font-size: 1.05rem; color: var(--muted); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 12px 0;
+  box-shadow: 0 1px 3px rgba(36, 48, 32, 0.08);
+}
+.btn {
+  display: inline-block;
+  width: 100%;
+  padding: 14px 18px;
+  margin: 6px 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: var(--green);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.secondary { background: #fff; color: var(--ink); border: 2px solid var(--line); }
+.btn.danger { background: var(--red); }
+.btn.small { width: auto; padding: 9px 14px; font-size: 0.95rem; margin: 4px 4px 4px 0; }
+.btn.warn { background: var(--amber); }
+
+/* option grids (place / age / duration) */
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.opt {
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 12px 10px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.opt .big { font-size: 1.8rem; display: block; }
+.opt .sub { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+.opt.selected { border-color: var(--green); background: #eaf7ec; box-shadow: 0 0 0 1px var(--green); }
+.opt strong { display: block; }
+
+/* team setup */
+.team-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.team-row input[type="text"] {
+  flex: 1 1 140px; min-width: 0; padding: 12px; font-size: 1rem;
+  border: 2px solid var(--line); border-radius: 10px;
+}
+.swatches { display: flex; gap: 4px; flex: 0 0 auto; }
+.swatch {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 3px solid transparent; cursor: pointer; padding: 0;
+}
+.swatch.selected { border-color: var(--ink); }
+
+/* timer */
+.timerbar {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--sand); padding: 10px 0 6px; margin: -4px 0 8px;
+}
+.timer {
+  font-size: 2.1rem; font-weight: 800; text-align: center; letter-spacing: 1px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 12px;
+  padding: 6px 0;
+}
+.timer.low { color: var(--red); border-color: var(--red); }
+.timer-progress { height: 8px; background: var(--line); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+.timer-progress > div { height: 100%; background: var(--green); width: 100%; }
+.timer-progress.low > div { background: var(--red); }
+.timer-row { display: flex; gap: 8px; margin-top: 8px; }
+.timer-row .btn { margin: 0; }
+
+/* team tabs */
+.teamtabs { display: flex; gap: 8px; margin: 10px 0; overflow-x: auto; }
+.teamtab {
+  flex: 1; min-width: 0; padding: 10px 6px; text-align: center;
+  border: 2px solid var(--line); border-radius: 12px; background: #fff;
+  cursor: pointer; font-weight: 700; font-size: 0.98rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.teamtab .score { display: block; font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+.teamtab.selected { border-color: var(--ink); background: #eef3ea; }
+
+/* hunt items */
+.item {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; margin: 8px 0; background: #fff;
+}
+.item.found { background: #eaf7ec; border-color: var(--green); }
+.item .check {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  border: 2px solid var(--muted); background: #fff; cursor: pointer;
+  font-size: 1rem; line-height: 1; padding: 0; margin-top: 2px;
+}
+.item.found .check { background: var(--green); border-color: var(--green); color: #fff; }
+.item .body { flex: 1; min-width: 0; }
+.item .text { font-weight: 700; font-size: 1.05rem; }
+.item .hint { font-size: 0.88rem; color: var(--muted); }
+.item .thumb { width: 100%; max-width: 220px; border-radius: 10px; margin-top: 8px; display: block; }
+.item .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mini-btn {
+  padding: 8px 12px; font-size: 0.92rem; font-weight: 600;
+  border: 2px solid var(--line); background: #fff; border-radius: 9px; cursor: pointer;
+}
+.mini-btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 20px;
+  font-size: 0.8rem; font-weight: 700; margin-left: 6px;
+}
+.badge.ok { background: #d3f2d8; color: var(--green-dark); }
+.badge.warn { background: #ffe8c2; color: #8a5200; }
+.badge.bad { background: #ffd7d9; color: #a02c30; }
+.badge.info { background: #dbe7ff; color: #2456c4; }
+
+/* camera modal */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+  display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+}
+.modal {
+  background: #fff; border-radius: 16px; padding: 16px;
+  width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+}
+.modal video { width: 100%; border-radius: 12px; background: #000; }
+.modal .row { display: flex; gap: 8px; margin-top: 10px; }
+.modal .row .btn { margin: 0; }
+
+/* vote board */
+.vote-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 8px 0; background: #fff; }
+.vote-item .thumb { width: 100%; max-width: 320px; border-radius: 10px; margin: 8px 0; display: block; }
+.vote-btns { display: flex; gap: 8px; margin-top: 8px; }
+.vote-btns .btn { margin: 0; }
+.vote-btns .yes { background: var(--green); }
+.vote-btns .no { background: var(--red); }
+.vote-btns .btn.chosen { outline: 3px solid var(--ink); outline-offset: 1px; }
+.counts { font-size: 0.9rem; color: var(--muted); margin-top: 6px; }
+
+/* results */
+.winner { text-align: center; padding: 8px 0; }
+.winner .trophy { font-size: 3.2rem; line-height: 1; }
+.standings { width: 100%; border-collapse: collapse; margin: 10px 0; }
+.standings td, .standings th { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.standings td.num { text-align: right; font-weight: 700; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 0.95rem; z-index: 60; max-width: 90vw; text-align: center;
+}
+.hidden { display: none !important; }
+footer { margin-top: 24px; }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HOME -->
+  <section id="screen-home" class="screen">
+    <div class="center">
+      <div class="logo">🧭</div>
+      <h1>Trailo</h1>
+      <p class="tagline">A new outdoor scavenger hunt for your group, ready in ten seconds.</p>
+    </div>
+    <div class="card">
+      <h2>How it works</h2>
+      <p>1. Pick a place and age group — you get a list of 12 things to find.</p>
+      <p>2. Split into teams. Race the clock and snap a photo of each find.</p>
+      <p>3. When time is up, the group votes on any disputed finds.</p>
+      <p>4. Most finds wins. No accounts, no servers — everything stays on this phone, even offline.</p>
+    </div>
+    <button class="btn" id="btn-start">Start a hunt</button>
+    <button class="btn secondary hidden" id="btn-resume">Resume saved hunt</button>
+    <p class="muted center">Free. No sign-up. Works offline.</p>
+  </section>
+
+  <!-- SETUP -->
+  <section id="screen-setup" class="screen hidden">
+    <h1>Set up your hunt</h1>
+    <h2>1. Where are you?</h2>
+    <div class="options" id="place-options"></div>
+    <h2>2. Who is playing?</h2>
+    <div class="options" id="age-options"></div>
+    <h2>3. Teams (2–4)</h2>
+    <div class="card">
+      <div id="team-setup"></div>
+      <button class="btn secondary small" id="btn-add-team">+ Add team</button>
+    </div>
+    <h2>4. How long?</h2>
+    <div class="options" id="duration-options"></div>
+    <button class="btn" id="btn-begin">Begin the hunt</button>
+    <button class="btn secondary" id="btn-setup-back">Back</button>
+  </section>
+
+  <!-- HUNT -->
+  <section id="screen-hunt" class="screen hidden">
+    <div class="timerbar">
+      <div class="timer" id="timer">20:00</div>
+      <div class="timer-progress" id="timer-progress"><div></div></div>
+      <div class="timer-row">
+        <button class="btn secondary small" id="btn-pause">Pause</button>
+        <button class="btn warn small" id="btn-end-early">End hunt now</button>
+      </div>
+    </div>
+    <div class="teamtabs" id="team-tabs"></div>
+    <p class="muted" id="hunt-meta"></p>
+    <div id="hunt-list"></div>
+    <button class="btn secondary" id="btn-hunt-home">Save &amp; exit to home</button>
+  </section>
+
+  <!-- VOTE -->
+  <section id="screen-vote" class="screen hidden">
+    <h1>🗳️ Vote board</h1>
+    <p>Time's up! Look at every find together. Tap <strong>Dispute</strong> on any find you doubt, then vote 👍 or 👎. A find counts when the group says yes — a photo counts as strong evidence, so a tie goes to the photo.</p>
+    <p class="muted">Rule: photo + no dispute = counts. No photo = needs a group vote. Disputed: more 👍 than 👎 counts; more 👎 rejects; a tie counts only with a photo.</p>
+    <div id="vote-list"></div>
+    <button class="btn" id="btn-see-results">See the results</button>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="screen-results" class="screen hidden">
+    <div class="winner" id="winner-box"></div>
+    <div class="card">
+      <h2>Standings</h2>
+      <table class="standings" id="standings"></table>
+    </div>
+    <div class="card">
+      <h2>Photo highlights</h2>
+      <div id="highlights"></div>
+    </div>
+    <button class="btn" id="btn-play-again">Play again (same place)</button>
+    <button class="btn secondary" id="btn-new-hunt">New hunt</button>
+  </section>
+
+  <footer class="center muted">
+    <p>Trailo — built from the DECA "go" idea (31c51a0f). All data stays on your device.</p>
+  </footer>
+</div>
+
+<!-- Camera modal -->
+<div class="modal-backdrop hidden" id="camera-modal">
+  <div class="modal">
+    <h2 id="camera-title">Take a photo</h2>
+    <video id="camera-video" autoplay playsinline></video>
+    <p class="muted hidden" id="camera-error"></p>
+    <div class="row">
+      <button class="btn" id="btn-snap">📸 Snap photo</button>
+      <button class="btn secondary" id="btn-camera-cancel">Cancel</button>
+    </div>
+    <div class="row">
+      <label class="btn secondary" style="cursor:pointer" for="file-input">Or upload a photo</label>
+      <input type="file" id="file-input" accept="image/*" class="hidden">
+    </div>
+    <p class="muted">Photos are shrunk to fit on your phone and never leave this device.</p>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+/* Trailo — hunt lists.
+   Hand-written item banks: 4 places, each item tagged with the age groups
+   it suits. Lists are picked deterministically (seeded shuffle) so the same
+   place + age group always gives the same 12-item list.
+   Age keys: "5-8" (kids 5-8), "9-12" (kids 9-12), "teen" (teens & adults),
+   "mixed" (mixed family, youngest sets the bar). */
+(function (root) {
+  var AGE_GROUPS = {
+    "5-8":   { label: "Kids 5–8",   desc: "Simple, concrete things to spot" },
+    "9-12":  { label: "Kids 9–12",  desc: "A little trickier, needs a good look" },
+    "teen":  { label: "Teens & Adults", desc: "Observations and details" },
+    "mixed": { label: "Mixed Family", desc: "Fun for every age together" }
+  };
+
+  var PLACES = {
+    park: {
+      name: "Park", icon: "🌳",
+      desc: "Trees, paths, grass and birds",
+      items: [
+        { text: "A yellow flower", hint: "Look near the grass or flower beds.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A smooth round stone", hint: "Check the paths and edges.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A leaf bigger than your hand", hint: "Compare it with your palm.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A feather", hint: "Birds leave them on the grass.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A tree with rough bark", hint: "Run your hand over the trunk.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A bench to sit on", hint: "Somewhere to rest your legs.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A bug with six legs", hint: "Ants and beetles count. Look, don't touch.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "Something that makes a shadow", hint: "Trees, fences, even you.", ages: ["9-12","teen","mixed"] },
+        { text: "A puddle or wet patch", hint: "After rain, or near a tap.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A sign with words on it", hint: "Park rules, names, directions.", ages: ["9-12","teen","mixed"] },
+        { text: "A path that splits in two", hint: "Where do the two ways go?", ages: ["9-12","teen","mixed"] },
+        { text: "Something red in nature", hint: "A berry, a flower, a leaf.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A pinecone or seed pod", hint: "Under the big trees.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A bird singing or calling", hint: "Listen first, then look up.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A leaf with a hole in it", hint: "Something has been nibbling.", ages: ["9-12","teen","mixed"] },
+        { text: "A stick shaped like a letter", hint: "Y, V, L — any letter counts.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A white fluffy dandelion", hint: "Make a wish, then photograph it.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "Something that smells nice", hint: "Flowers, fresh grass, rain.", ages: ["9-12","teen","mixed"] },
+        { text: "An animal home", hint: "A nest, a burrow, a hole in a tree.", ages: ["9-12","teen","mixed"] },
+        { text: "A mushroom or fungus", hint: "Look only, never touch or eat.", ages: ["teen","mixed"] },
+        { text: "A reflection in water", hint: "A puddle or pond can mirror the sky.", ages: ["9-12","teen","mixed"] },
+        { text: "Three different leaf shapes", hint: "Round, pointy, jagged — find three.", ages: ["9-12","teen","mixed"] },
+        { text: "A piece of bark that fell off", hint: "On the ground near a trunk.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "Something that moves in the wind", hint: "Leaves, grass, a flag.", ages: ["5-8","9-12","teen","mixed"] }
+      ]
+    },
+    campsite: {
+      name: "Campsite", icon: "⛺",
+      desc: "Tents, fire rings and forest floor",
+      items: [
+        { text: "A tent peg or guy rope", hint: "Holding a tent down.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A fire ring of stones", hint: "A circle where fires are made.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A long thin stick", hint: "Perfect for marshmallows.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A pinecone", hint: "Under the pine trees.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A flat rock to sit on", hint: "Nature's chair.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "Smoke rising", hint: "From a fire or a barbecue.", ages: ["9-12","teen","mixed"] },
+        { text: "Something that crunches underfoot", hint: "Dry leaves, twigs, gravel.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A flashlight beam", hint: "Light in the dark.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "The sun through the trees", hint: "Look for rays between branches.", ages: ["9-12","teen","mixed"] },
+        { text: "A footprint in the dirt", hint: "Human or animal — either counts.", ages: ["9-12","teen","mixed"] },
+        { text: "A tree you can hug", hint: "Arms all the way around the trunk.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A feather", hint: "On the ground, or caught in a branch.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A log to balance on", hint: "Walk across it like a bridge.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "Something that smells like smoke", hint: "Campfire smell in the air.", ages: ["9-12","teen","mixed"] },
+        { text: "A spider web", hint: "Between branches, sparkling with dew.", ages: ["9-12","teen","mixed"] },
+        { text: "A rock with moss on it", hint: "Soft, green and damp.", ages: ["9-12","teen","mixed"] },
+        { text: "A knot in a rope", hint: "Tied tight by a camper.", ages: ["teen","mixed"] },
+        { text: "A water bottle", hint: "Every camper carries one.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A leaf that floats", hint: "Drop it in a puddle or stream.", ages: ["9-12","teen","mixed"] },
+        { text: "A sound you can't see", hint: "A bird, a rustle, a snap.", ages: ["9-12","teen","mixed"] },
+        { text: "A patch of shade", hint: "Cool ground under a big tree.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A twig shaped like a Y", hint: "A natural fork in the wood.", ages: ["5-8","9-12","teen","mixed"] }
+      ]
+    },
+    garden: {
+      name: "Garden", icon: "🌻",
+      desc: "Flowers, vegetables and busy insects",
+      items: [
+        { text: "A red tomato or red fruit", hint: "Ripe and ready to pick.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A bee on a flower", hint: "Busy collecting pollen. Watch quietly.", ages: ["9-12","teen","mixed"] },
+        { text: "A watering can or hose", hint: "What keeps the garden alive.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A herb you can smell", hint: "Mint, basil or rosemary — rub a leaf.", ages: ["9-12","teen","mixed"] },
+        { text: "A vegetable growing underground", hint: "Carrot tops or onions poking out.", ages: ["9-12","teen","mixed"] },
+        { text: "A butterfly", hint: "Colourful wings, gentle flight.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A seed packet", hint: "In the shed or near the beds.", ages: ["9-12","teen","mixed"] },
+        { text: "A worm in the soil", hint: "Lift a stone or dig gently.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A flower with five petals", hint: "Count them carefully.", ages: ["9-12","teen","mixed"] },
+        { text: "Something green you can eat", hint: "Lettuce, peas, herbs.", ages: ["9-12","teen","mixed"] },
+        { text: "A garden decoration", hint: "A gnome, a statue, a wind chime.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A ladybug", hint: "Red with black spots, on a leaf.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A leaf with dew on it", hint: "Best in the early morning.", ages: ["9-12","teen","mixed"] },
+        { text: "A pot with a plant in it", hint: "On a step or a shelf.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A fence post", hint: "Holding the garden boundary.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A ripe fruit on a tree or bush", hint: "Ready to eat, not green.", ages: ["9-12","teen","mixed"] },
+        { text: "A sprinkler or water drops", hint: "Water in the air or on leaves.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A stone border or edging", hint: "Stones lining a bed or path.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A compost pile or heap", hint: "Where old plants turn to soil.", ages: ["teen","mixed"] },
+        { text: "A sprout with two leaves", hint: "A baby plant just starting.", ages: ["9-12","teen","mixed"] },
+        { text: "A flower that opens in the sun", hint: "Closed at night, open by day.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A gardening glove", hint: "Muddy fingers stay clean.", ages: ["5-8","9-12","teen","mixed"] }
+      ]
+    },
+    beach: {
+      name: "Beach", icon: "🏖️",
+      desc: "Sand, shells, waves and rock pools",
+      items: [
+        { text: "A shell with a spiral", hint: "Twists round like a snail.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A smooth pebble", hint: "Worn soft by the sea.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A piece of seaweed", hint: "Green or brown, washed ashore.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A crab or a crab shell", hint: "Near rocks or in a rock pool.", ages: ["9-12","teen","mixed"] },
+        { text: "A footprint in the sand", hint: "Yours counts — make one!", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A wave that reaches your toes", hint: "Stand at the water's edge.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "Something white", hint: "A shell, foam, a feather.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A rock pool", hint: "A little sea left behind by the tide.", ages: ["9-12","teen","mixed"] },
+        { text: "A feather on the sand", hint: "Left by a gull.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A piece of driftwood", hint: "A stick the sea brought in.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A shadow on the sand", hint: "Yours, or a rock's, or a bird's.", ages: ["9-12","teen","mixed"] },
+        { text: "A seagull or shore bird", hint: "Listen for the cry.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A shell with a hole in it", hint: "The sea wore it through.", ages: ["9-12","teen","mixed"] },
+        { text: "Something that sparkles in the sand", hint: "Mica, quartz, wet grains.", ages: ["9-12","teen","mixed"] },
+        { text: "A jellyfish", hint: "Look only — never touch.", ages: ["teen","mixed"] },
+        { text: "A sandcastle or sand shape", hint: "Build one, or find one.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A tide line of shells and seaweed", hint: "Where the last high tide stopped.", ages: ["9-12","teen","mixed"] },
+        { text: "A bird's footprint", hint: "Tiny three-toed tracks in wet sand.", ages: ["9-12","teen","mixed"] },
+        { text: "A stone with stripes", hint: "Layers of colour in one rock.", ages: ["9-12","teen","mixed"] },
+        { text: "Sea foam", hint: "White bubbles at the water's edge.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "A shell smaller than your thumb", hint: "Tiny treasure hunting.", ages: ["5-8","9-12","teen","mixed"] },
+        { text: "Something the sea left behind", hint: "Anything that came in with the tide.", ages: ["9-12","teen","mixed"] }
+      ]
+    }
+  };
+
+  var DURATIONS = [15, 20, 30]; // minutes
+  var TEAM_COLORS = [
+    { name: "Red",    hex: "#e5484d" },
+    { name: "Blue",   hex: "#3e7bfa" },
+    { name: "Green",  hex: "#2f9e44" },
+    { name: "Orange", hex: "#f08c00" }
+  ];
+
+  function hashStr(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Deterministic 12-item list for a place + age group.
+  function getHuntList(placeKey, ageKey) {
+    var place = PLACES[placeKey];
+    if (!place) throw new Error("unknown place: " + placeKey);
+    if (!AGE_GROUPS[ageKey]) throw new Error("unknown age group: " + ageKey);
+    var pool = place.items.filter(function (it) { return it.ages.indexOf(ageKey) !== -1; });
+    var rnd = mulberry32(hashStr(placeKey + ":" + ageKey));
+    var arr = pool.slice();
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr.slice(0, 12).map(function (it, idx) {
+      return { id: placeKey + "-" + ageKey + "-" + idx, text: it.text, hint: it.hint };
+    });
+  }
+
+  var api = {
+    AGE_GROUPS: AGE_GROUPS, PLACES: PLACES, DURATIONS: DURATIONS,
+    TEAM_COLORS: TEAM_COLORS, getHuntList: getHuntList
+  };
+  root.TRAILO_DATA = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* Trailo — pure game logic (no DOM). Testable in Node and in the browser.
+   Item state: { id, found: bool, photo: string|null (data URL), foundAt: ms|null }
+   Vote state per item id: { yes: number, no: number } — one vote per device,
+   tap again to change. Disputed flag lives on the item: { disputed: bool }.
+
+   Acceptance rule (shown in the UI):
+   - Not found            -> "not-found"
+   - No votes yet: photo -> "accepted" (photo is the evidence);
+     no photo -> "pending" (needs a group vote);
+     disputed with no votes -> "pending" (the dispute must be resolved)
+   - With votes: yes > no -> "accepted"; no > yes -> "rejected";
+     tie -> accepted if it has a photo, rejected otherwise */
+(function (root) {
+  function itemStatus(item, vote) {
+    if (!item || !item.found) return "not-found";
+    var yes = vote ? (vote.yes || 0) : 0;
+    var no = vote ? (vote.no || 0) : 0;
+    if (yes === 0 && no === 0) {
+      if (item.disputed) return "pending";
+      return item.photo ? "accepted" : "pending";
+    }
+    if (yes > no) return "accepted";
+    if (no > yes) return "rejected";
+    return item.photo ? "accepted" : "rejected"; // tie: photo decides
+  }
+
+  function teamScore(teamItems, votes) {
+    var n = 0;
+    teamItems.forEach(function (it) {
+      if (itemStatus(it, votes ? votes[it.id] : null) === "accepted") n++;
+    });
+    return n;
+  }
+
+  function teamDisputes(teamItems) {
+    var n = 0;
+    teamItems.forEach(function (it) { if (it.disputed) n++; });
+    return n;
+  }
+
+  function lastFoundAt(teamItems) {
+    var t = null;
+    teamItems.forEach(function (it) {
+      if (it.found && it.foundAt != null && (t === null || it.foundAt < t)) t = it.foundAt;
+    });
+    // earliest completion = the time the LAST item was found
+    var last = null;
+    teamItems.forEach(function (it) {
+      if (it.found && it.foundAt != null && (last === null || it.foundAt > last)) last = it.foundAt;
+    });
+    return last;
+  }
+
+  // Ranking: most accepted items wins; tie -> earliest last-find wins;
+  // then fewest disputes; then team order (stable).
+  function rankTeams(teams, votes) {
+    var rows = teams.map(function (team, idx) {
+      return {
+        team: team,
+        score: teamScore(team.items, votes),
+        disputes: teamDisputes(team.items),
+        lastFind: lastFoundAt(team.items),
+        index: idx
+      };
+    });
+    rows.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      var la = a.lastFind, lb = b.lastFind;
+      if (la !== null && lb !== null && la !== lb) return la - lb;
+      if (la !== null && lb === null) return -1;
+      if (la === null && lb !== null) return 1;
+      if (a.disputes !== b.disputes) return a.disputes - b.disputes;
+      return a.index - b.index;
+    });
+    return rows;
+  }
+
+  // Pending items that still need a group decision (for the vote board).
+  function pendingItems(teamItems, votes) {
+    return teamItems.filter(function (it) {
+      return itemStatus(it, votes ? votes[it.id] : null) === "pending";
+    });
+  }
+
+  var api = {
+    itemStatus: itemStatus,
+    teamScore: teamScore,
+    teamDisputes: teamDisputes,
+    rankTeams: rankTeams,
+    pendingItems: pendingItems
+  };
+  root.TRAILO_LOGIC = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* Trailo — app logic. Vanilla JS, no build step, no server.
+   State lives in localStorage ("trailo-save-v1") so a hunt survives a
+   reload and works fully offline. Photos are downscaled JPEG data URLs. */
+(function () {
+  "use strict";
+  var SAVE_KEY = "trailo-save-v1";
+  var MAX_PHOTO_PX = 640;
+  var JPEG_QUALITY = 0.72;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // ---------- state ----------
+  var state = null;      // saved game state, or null
+  var draft = null;      // setup selections (not yet a game)
+  var activeTeam = 0;    // team tab selected during the hunt
+  var cameraStream = null;
+  var cameraTarget = null; // {team, item}
+  var timerHandle = null;
+  var toastHandle = null;
+
+  function defaultDraft() {
+    return {
+      place: "park", age: "mixed", durationMin: 20,
+      teams: [
+        { name: "Team Red", color: TRAILO_DATA.TEAM_COLORS[0].hex },
+        { name: "Team Blue", color: TRAILO_DATA.TEAM_COLORS[1].hex }
+      ]
+    };
+  }
+
+  function newGameFromDraft(d) {
+    var list = TRAILO_DATA.getHuntList(d.place, d.age);
+    var teams = d.teams.map(function (t) {
+      return {
+        name: t.name, color: t.color,
+        items: list.map(function (it) {
+          return { id: it.id, text: it.text, hint: it.hint, found: false, photo: null, foundAt: null, disputed: false };
+        })
+      };
+    });
+    return {
+      version: 1, phase: "hunt",
+      place: d.place, age: d.age, durationMin: d.durationMin,
+      teams: teams, votes: {},
+      deadline: Date.now() + d.durationMin * 60000,
+      remainingMs: null, paused: false, startedAt: Date.now()
+    };
+  }
+
+  // ---------- persistence ----------
+  function persist() {
+    if (!state) return true;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      // Quota: drop the oldest photos and retry once.
+      try {
+        var photos = [];
+        state.teams.forEach(function (t, ti) {
+          t.items.forEach(function (it, ii) {
+            if (it.photo) photos.push({ ti: ti, ii: ii, at: it.foundAt || 0 });
+          });
+        });
+        photos.sort(function (a, b) { return a.at - b.at; });
+        var drop = photos.slice(0, Math.max(1, Math.ceil(photos.length / 2)));
+        drop.forEach(function (p) { state.teams[p.ti].items[p.ii].photo = null; });
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        toast("Storage is full — oldest photos were removed to keep playing.");
+        return true;
+      } catch (e2) {
+        toast("Could not save (storage full). Photos stay only for this session.");
+        return false;
+      }
+    }
+  }
+  function loadSaved() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || s.version !== 1 || !Array.isArray(s.teams)) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function clearSaved() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+  }
+
+  // ---------- helpers ----------
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    if (toastHandle) clearTimeout(toastHandle);
+    toastHandle = setTimeout(function () { t.classList.add("hidden"); }, 3200);
+  }
+  function fmtTime(ms) {
+    if (ms < 0) ms = 0;
+    var s = Math.ceil(ms / 1000);
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return (m < 10 ? "0" + m : m) + ":" + (r < 10 ? "0" + r : r);
+  }
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      [0, 0.25, 0.5].forEach(function (delay) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = 880;
+        g.gain.setValueAtTime(0.15, ctx.currentTime + delay);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.2);
+        o.start(ctx.currentTime + delay);
+        o.stop(ctx.currentTime + delay + 0.22);
+      });
+    } catch (e) { /* sound is best-effort */ }
+  }
+  function voteKey(teamIdx, itemId) { return teamIdx + ":" + itemId; }
+  function teamVotes(teamIdx) {
+    var out = {};
+    var prefix = teamIdx + ":";
+    Object.keys(state.votes).forEach(function (k) {
+      if (k.indexOf(prefix) === 0) out[k.slice(prefix.length)] = state.votes[k];
+    });
+    return out;
+  }
+  function teamScore(teamIdx) {
+    return TRAILO_LOGIC.teamScore(state.teams[teamIdx].items, teamVotes(teamIdx));
+  }
+  function foundCount(teamIdx) {
+    var n = 0;
+    state.teams[teamIdx].items.forEach(function (it) { if (it.found) n++; });
+    return n;
+  }
+
+  // ---------- screens ----------
+  function show(id) {
+    ["screen-home", "screen-setup", "screen-hunt", "screen-vote", "screen-results"].forEach(function (s) {
+      $(s).classList.add("hidden");
+    });
+    $(id).classList.remove("hidden");
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- home / setup ----------
+  function renderHome() {
+    var saved = loadSaved();
+    $("btn-resume").classList.toggle("hidden", !(saved && saved.phase !== "home"));
+    show("screen-home");
+  }
+  function renderSetup() {
+    if (!draft) draft = defaultDraft();
+    var places = TRAILO_DATA.PLACES;
+    var po = $("place-options"); po.innerHTML = "";
+    Object.keys(places).forEach(function (k) {
+      var b = el("button", "opt" + (draft.place === k ? " selected" : ""));
+      b.innerHTML = '<span class="big">' + places[k].icon + '</span><strong>' + esc(places[k].name) + '</strong><span class="sub">' + esc(places[k].desc) + '</span>';
+      b.onclick = function () { draft.place = k; renderSetup(); };
+      po.appendChild(b);
+    });
+    var ao = $("age-options"); ao.innerHTML = "";
+    Object.keys(TRAILO_DATA.AGE_GROUPS).forEach(function (k) {
+      var g = TRAILO_DATA.AGE_GROUPS[k];
+      var b = el("button", "opt" + (draft.age === k ? " selected" : ""));
+      b.innerHTML = '<strong>' + esc(g.label) + '</strong><span class="sub">' + esc(g.desc) + '</span>';
+      b.onclick = function () { draft.age = k; renderSetup(); };
+      ao.appendChild(b);
+    });
+    var ts = $("team-setup"); ts.innerHTML = "";
+    draft.teams.forEach(function (t, i) {
+      var row = el("div", "team-row");
+      var input = el("input"); input.type = "text"; input.value = t.name;
+      input.maxLength = 24; input.setAttribute("aria-label", "Team " + (i + 1) + " name");
+      input.oninput = function () { t.name = input.value.trim() || ("Team " + (i + 1)); };
+      row.appendChild(input);
+      var sw = el("div", "swatches");
+      TRAILO_DATA.TEAM_COLORS.forEach(function (c) {
+        var s = el("button", "swatch" + (t.color === c.hex ? " selected" : ""));
+        s.style.background = c.hex; s.title = c.name; s.setAttribute("aria-label", c.name);
+        s.onclick = function () { t.color = c.hex; renderSetup(); };
+        sw.appendChild(s);
+      });
+      row.appendChild(sw);
+      if (draft.teams.length > 2) {
+        var rm = el("button", "mini-btn", "✕");
+        rm.title = "Remove team";
+        rm.onclick = function () { draft.teams.splice(i, 1); renderSetup(); };
+        row.appendChild(rm);
+      }
+      ts.appendChild(row);
+    });
+    $("btn-add-team").disabled = draft.teams.length >= 4;
+    var doEl = $("duration-options"); doEl.innerHTML = "";
+    TRAILO_DATA.DURATIONS.forEach(function (mins) {
+      var b = el("button", "opt" + (draft.durationMin === mins ? " selected" : ""));
+      b.innerHTML = '<strong>' + mins + ' min</strong><span class="sub">' + (mins === 15 ? "Quick game" : mins === 20 ? "Classic" : "Long adventure") + '</span>';
+      b.onclick = function () { draft.durationMin = mins; renderSetup(); };
+      doEl.appendChild(b);
+    });
+    show("screen-setup");
+  }
+
+  // ---------- hunt ----------
+  function renderHunt() {
+    stopTimerTick();
+    var place = TRAILO_DATA.PLACES[state.place];
+    var age = TRAILO_DATA.AGE_GROUPS[state.age];
+    $("hunt-meta").textContent = place.icon + " " + place.name + " · " + age.label + " · " + state.durationMin + " minutes · " + state.teams.length + " teams";
+    var tabs = $("team-tabs"); tabs.innerHTML = "";
+    state.teams.forEach(function (t, i) {
+      var b = el("button", "teamtab" + (activeTeam === i ? " selected" : ""));
+      b.innerHTML = '<span class="dot" style="background:' + t.color + '"></span>' + esc(t.name) +
+        '<span class="score">' + foundCount(i) + " / 12 found</span>";
+      b.onclick = function () { activeTeam = i; renderHunt(); };
+      tabs.appendChild(b);
+    });
+    var list = $("hunt-list"); list.innerHTML = "";
+    var team = state.teams[activeTeam];
+    team.items.forEach(function (it, idx) {
+      var card = el("div", "item" + (it.found ? " found" : ""));
+      var check = el("button", "check", it.found ? "✓" : "");
+      check.title = it.found ? "Mark as not found" : "Mark as found";
+      check.setAttribute("aria-label", (it.found ? "Unmark " : "Mark ") + it.text);
+      check.onclick = function () { toggleFound(activeTeam, idx); };
+      card.appendChild(check);
+      var body = el("div", "body");
+      var txt = el("div", "text", (idx + 1) + ". " + it.text);
+      body.appendChild(txt);
+      body.appendChild(el("div", "hint", it.hint));
+      if (it.photo) {
+        var img = el("img", "thumb"); img.src = it.photo; img.alt = "Photo proof for " + it.text;
+        body.appendChild(img);
+      } else if (it.found) {
+        body.appendChild(el("span", "badge warn", "No photo — needs a group vote"));
+      }
+      if (it.found) {
+        var acts = el("div", "actions");
+        var photoBtn = el("button", "mini-btn primary", it.photo ? "📸 Retake photo" : "📸 Add photo");
+        photoBtn.onclick = function () { openCamera(activeTeam, idx); };
+        acts.appendChild(photoBtn);
+        if (it.photo) {
+          var rm = el("button", "mini-btn", "Remove photo");
+          rm.onclick = function () {
+            it.photo = null; persist(); renderHunt();
+          };
+          acts.appendChild(rm);
+        }
+        body.appendChild(acts);
+      }
+      card.appendChild(body);
+      list.appendChild(card);
+    });
+    $("btn-pause").textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+    show("screen-hunt");
+    startTimerTick();
+  }
+
+  function toggleFound(teamIdx, itemIdx) {
+    var it = state.teams[teamIdx].items[itemIdx];
+    it.found = !it.found;
+    it.foundAt = it.found ? Date.now() : null;
+    if (!it.found) { it.photo = null; it.disputed = false; }
+    persist();
+    renderHunt();
+    if (it.found) openCamera(teamIdx, itemIdx); // photo is the evidence — offer it right away
+  }
+
+  // ---------- timer ----------
+  function remainingMs() {
+    if (state.paused) return state.remainingMs != null ? state.remainingMs : 0;
+    if (state.deadline == null) return 0;
+    return Math.max(0, state.deadline - Date.now());
+  }
+  function startTimerTick() {
+    stopTimerTick();
+    tickTimer();
+    timerHandle = setInterval(tickTimer, 500);
+  }
+  function stopTimerTick() {
+    if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  }
+  function tickTimer() {
+    if (!state || state.phase !== "hunt") { stopTimerTick(); return; }
+    var rem = remainingMs();
+    var total = state.durationMin * 60000;
+    var timerEl = $("timer");
+    timerEl.textContent = fmtTime(rem) + (state.paused ? " ⏸" : "");
+    timerEl.classList.toggle("low", rem <= 60000 && !state.paused);
+    var bar = $("timer-progress");
+    bar.classList.toggle("low", rem <= 60000);
+    bar.firstElementChild.style.width = Math.max(0, (rem / total) * 100) + "%";
+    if (rem <= 0 && !state.paused) timeUp();
+  }
+  function timeUp() {
+    stopTimerTick();
+    state.phase = "vote";
+    state.deadline = null;
+    persist();
+    beep();
+    toast("Time's up! Time to vote together. ⏰");
+    renderVote();
+  }
+
+  // ---------- camera ----------
+  function downscaleToDataURL(source, sourceW, sourceH, done) {
+    var scale = Math.min(1, MAX_PHOTO_PX / Math.max(sourceW, sourceH));
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(sourceW * scale));
+    canvas.height = Math.max(1, Math.round(sourceH * scale));
+    var ctx = canvas.getContext("2d");
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    done(canvas.toDataURL("image/jpeg", JPEG_QUALITY));
+  }
+  function attachPhoto(dataURL) {
+    if (!cameraTarget) return;
+    var it = state.teams[cameraTarget.team].items[cameraTarget.item];
+    it.photo = dataURL;
+    if (!it.found) { it.found = true; it.foundAt = Date.now(); }
+    persist();
+    closeCamera();
+    toast("Photo saved. 📸");
+    if (state.phase === "hunt") renderHunt();
+  }
+  function openCamera(teamIdx, itemIdx) {
+    cameraTarget = { team: teamIdx, item: itemIdx };
+    var it = state.teams[teamIdx].items[itemIdx];
+    $("camera-title").textContent = "Photo: " + it.text;
+    $("camera-error").classList.add("hidden");
+    $("btn-snap").disabled = true;
+    $("camera-video").classList.remove("hidden");
+    $("btn-snap").classList.remove("hidden");
+    $("camera-modal").classList.remove("hidden");
+    var video = $("camera-video");
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+        .then(function (stream) {
+          cameraStream = stream;
+          video.srcObject = stream;
+          $("btn-snap").disabled = false;
+        })
+        .catch(function (err) {
+          var msg = "Camera not available here (" + (err && err.name ? err.name : "no camera") + "). Use “Or upload a photo” below — it works everywhere.";
+          var e = $("camera-error");
+          e.textContent = msg;
+          e.classList.remove("hidden");
+          // No live camera: hide the black video box and the Snap button so
+          // the upload path is the only (working) option shown.
+          video.classList.add("hidden");
+          $("btn-snap").classList.add("hidden");
+        });
+    } else {
+      var e2 = $("camera-error");
+      e2.textContent = "This browser has no camera support. Use “Or upload a photo” below — it works everywhere.";
+      e2.classList.remove("hidden");
+      video.classList.add("hidden");
+      $("btn-snap").classList.add("hidden");
+    }
+  }
+  function closeCamera() {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(function (tr) { tr.stop(); });
+      cameraStream = null;
+    }
+    var video = $("camera-video");
+    video.srcObject = null;
+    $("camera-modal").classList.add("hidden");
+    cameraTarget = null;
+  }
+
+  // ---------- vote ----------
+  function renderVote() {
+    stopTimerTick();
+    var list = $("vote-list"); list.innerHTML = "";
+    state.teams.forEach(function (team, ti) {
+      var sec = el("div", "card");
+      sec.appendChild(el("h3", "", team.name + "  —  " + teamScore(ti) + " / 12 counting so far"));
+      var found = team.items.filter(function (it) { return it.found; });
+      if (found.length === 0) {
+        sec.appendChild(el("p", "muted", "No finds yet — nothing to vote on."));
+      }
+      team.items.forEach(function (it) {
+        if (!it.found) return;
+        var vote = state.votes[voteKey(ti, it.id)] || { yes: 0, no: 0, mine: null };
+        var status = TRAILO_LOGIC.itemStatus(it, vote);
+        var box = el("div", "vote-item");
+        var head = el("div", "");
+        head.innerHTML = "<strong>" + esc(it.text) + "</strong>";
+        var badge = el("span", "badge " + (status === "accepted" ? "ok" : status === "rejected" ? "bad" : "warn"),
+          status === "accepted" ? "✓ Counts" : status === "rejected" ? "✕ Rejected" : "Needs a vote");
+        head.appendChild(badge);
+        box.appendChild(head);
+        if (it.photo) {
+          var img = el("img", "thumb"); img.src = it.photo; img.alt = "Photo proof for " + it.text;
+          box.appendChild(img);
+        } else {
+          box.appendChild(el("p", "muted", "No photo attached."));
+        }
+        var disp = el("button", "mini-btn", it.disputed ? "↩ Remove dispute" : "⚠ Dispute this find");
+        disp.onclick = function () {
+          it.disputed = !it.disputed;
+          persist(); renderVote();
+        };
+        box.appendChild(disp);
+        if (status === "pending" || it.disputed) {
+          var btns = el("div", "vote-btns");
+          var yes = el("button", "btn yes" + (vote.mine === "yes" ? " chosen" : ""), "👍 Yes, it counts");
+          var no = el("button", "btn no" + (vote.mine === "no" ? " chosen" : ""), "👎 No, reject it");
+          yes.onclick = function () { castVote(ti, it.id, "yes"); };
+          no.onclick = function () { castVote(ti, it.id, "no"); };
+          btns.appendChild(yes); btns.appendChild(no);
+          box.appendChild(btns);
+          box.appendChild(el("div", "counts", "👍 " + vote.yes + "  ·  👎 " + vote.no + (vote.mine ? "  ·  your vote: " + (vote.mine === "yes" ? "👍" : "👎") : "")));
+        } else {
+          box.appendChild(el("div", "counts", "👍 " + vote.yes + "  ·  👎 " + vote.no));
+        }
+        sec.appendChild(box);
+      });
+      list.appendChild(sec);
+    });
+    show("screen-vote");
+  }
+  function castVote(teamIdx, itemId, side) {
+    var key = voteKey(teamIdx, itemId);
+    var v = state.votes[key] || { yes: 0, no: 0, mine: null };
+    if (v.mine === side) {
+      // tap again to take the vote back
+      if (side === "yes") v.yes = Math.max(0, v.yes - 1); else v.no = Math.max(0, v.no - 1);
+      v.mine = null;
+    } else {
+      if (v.mine === "yes") v.yes = Math.max(0, v.yes - 1);
+      if (v.mine === "no") v.no = Math.max(0, v.no - 1);
+      if (side === "yes") v.yes++; else v.no++;
+      v.mine = side;
+    }
+    state.votes[key] = v;
+    persist();
+    renderVote();
+  }
+
+  // ---------- results ----------
+  function renderResults() {
+    stopTimerTick();
+    // rankTeams() keys votes by item id, but all teams share the same list
+    // ids, so rank here with per-team vote maps (same rules as rankTeams).
+    var rows = state.teams.map(function (team, idx) {
+      return { team: team, score: teamScore(idx), disputes: TRAILO_LOGIC.teamDisputes(team.items), index: idx };
+    });
+    // Sort with the same rules as TRAILO_LOGIC.rankTeams (score, then
+    // earliest finish, then fewest disputes, then team order).
+    var lastFind = function (team) {
+      var last = null;
+      team.items.forEach(function (it) { if (it.found && it.foundAt != null && (last === null || it.foundAt > last)) last = it.foundAt; });
+      return last;
+    };
+    rows.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      var la = lastFind(a.team), lb = lastFind(b.team);
+      if (la !== null && lb !== null && la !== lb) return la - lb;
+      if (la !== null && lb === null) return -1;
+      if (la === null && lb !== null) return 1;
+      if (a.disputes !== b.disputes) return a.disputes - b.disputes;
+      return a.index - b.index;
+    });
+    var winner = rows[0];
+    var wb = $("winner-box");
+    wb.innerHTML = "";
+    wb.appendChild(el("div", "trophy", "🏆"));
+    wb.appendChild(el("h2", "", winner.team.name + " wins!"));
+    wb.appendChild(el("p", "", winner.score + " of 12 finds counted."));
+    if (rows.length > 1 && rows[1].score === winner.score) {
+      wb.appendChild(el("p", "muted", "It was a tie on finds — decided by who finished first."));
+    }
+    var table = $("standings"); table.innerHTML = "";
+    var head = el("tr", "");
+    head.innerHTML = "<th>#</th><th>Team</th><th style='text-align:right'>Finds</th><th style='text-align:right'>Disputes</th>";
+    table.appendChild(head);
+    rows.forEach(function (r, i) {
+      var tr = el("tr", "");
+      tr.innerHTML = "<td>" + (i + 1) + "</td><td><span class='dot' style='background:" + r.team.color + "'></span>" + esc(r.team.name) + "</td><td class='num'>" + r.score + " / 12</td><td class='num'>" + r.disputes + "</td>";
+      table.appendChild(tr);
+    });
+    var hl = $("highlights"); hl.innerHTML = "";
+    var photos = [];
+    state.teams.forEach(function (team) {
+      team.items.forEach(function (it) {
+        if (it.photo && TRAILO_LOGIC.itemStatus(it, state.votes[voteKey(state.teams.indexOf(team), it.id)] || { yes: 0, no: 0 }) === "accepted") {
+          photos.push({ team: team, item: it });
+        }
+      });
+    });
+    if (photos.length === 0) {
+      hl.appendChild(el("p", "muted", "No photos from counting finds — snap photos during the hunt to see them here."));
+    } else {
+      photos.slice(0, 8).forEach(function (p) {
+        var img = el("img", "thumb"); img.src = p.item.photo; img.alt = p.team.name + " — " + p.item.text;
+        img.style.marginBottom = "4px";
+        hl.appendChild(img);
+        hl.appendChild(el("p", "muted", p.team.name + " — " + p.item.text));
+      });
+    }
+    state.phase = "results";
+    persist();
+    show("screen-results");
+  }
+
+  // ---------- wiring ----------
+  function bind() {
+    $("btn-start").onclick = function () { draft = defaultDraft(); renderSetup(); };
+    $("btn-resume").onclick = function () {
+      state = loadSaved();
+      if (!state) { renderHome(); return; }
+      activeTeam = 0;
+      if (state.phase === "hunt") renderHunt();
+      else if (state.phase === "vote") renderVote();
+      else if (state.phase === "results") renderResults();
+      else renderSetup();
+    };
+    $("btn-setup-back").onclick = renderHome;
+    $("btn-add-team").onclick = function () {
+      if (draft.teams.length >= 4) return;
+      var used = draft.teams.map(function (t) { return t.color; });
+      var color = TRAILO_DATA.TEAM_COLORS.filter(function (c) { return used.indexOf(c.hex) === -1; })[0] || TRAILO_DATA.TEAM_COLORS[0];
+      draft.teams.push({ name: "Team " + (draft.teams.length + 1), color: color.hex });
+      renderSetup();
+    };
+    $("btn-begin").onclick = function () {
+      state = newGameFromDraft(draft);
+      activeTeam = 0;
+      persist();
+      toast("Hunt started — good luck! 🧭");
+      renderHunt();
+    };
+    $("btn-pause").onclick = function () {
+      if (state.paused) {
+        state.deadline = Date.now() + (state.remainingMs || 0);
+        state.remainingMs = null;
+        state.paused = false;
+      } else {
+        state.remainingMs = Math.max(0, (state.deadline || Date.now()) - Date.now());
+        state.deadline = null;
+        state.paused = true;
+      }
+      persist();
+      renderHunt();
+    };
+    $("btn-end-early").onclick = function () {
+      stopTimerTick();
+      state.phase = "vote";
+      state.deadline = null;
+      persist();
+      renderVote();
+    };
+    $("btn-hunt-home").onclick = function () {
+      stopTimerTick();
+      state.phase = "hunt"; // keep the hunt saved; resume returns to it
+      persist();
+      renderHome();
+    };
+    $("btn-see-results").onclick = renderResults;
+    $("btn-play-again").onclick = function () {
+      var d = { place: state.place, age: state.age, durationMin: state.durationMin, teams: state.teams.map(function (t) { return { name: t.name, color: t.color }; }) };
+      state = newGameFromDraft(d);
+      activeTeam = 0;
+      persist();
+      renderHunt();
+    };
+    $("btn-new-hunt").onclick = function () {
+      state = null; clearSaved(); draft = defaultDraft(); renderSetup();
+    };
+    $("btn-snap").onclick = function () {
+      var video = $("camera-video");
+      if (!video.videoWidth) { toast("Camera is not ready yet — try again in a second."); return; }
+      downscaleToDataURL(video, video.videoWidth, video.videoHeight, attachPhoto);
+    };
+    $("btn-camera-cancel").onclick = closeCamera;
+    $("file-input").addEventListener("change", function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      ev.target.value = "";
+      if (!file) return;
+      if (file.type.indexOf("image/") !== 0) { toast("That file is not an image."); return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () { downscaleToDataURL(img, img.naturalWidth, img.naturalHeight, attachPhoto); };
+        img.onerror = function () { toast("Could not read that photo."); };
+        img.src = reader.result;
+      };
+      reader.onerror = function () { toast("Could not read that file."); };
+      reader.readAsDataURL(file);
+    });
+    document.addEventListener("visibilitychange", function () {
+      // Timer is deadline-based, so it keeps running honestly in the background.
+      if (!document.hidden && state && state.phase === "hunt") tickTimer();
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    bind();
+    renderHome();
+  });
+})();
+
+</script>
+</body>
+</html>

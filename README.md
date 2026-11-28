@@ -1,0 +1,96 @@
+# Trailo — Outdoor Scavenger Hunt
+
+**A new outdoor scavenger hunt for your group, ready in ten seconds.**
+Built from the DECA "go" idea (id `31c51a0f-d4be-42a5-b996-cd3b040e4519`).
+Research behind it: `../research-parabola-trailo-2026-11-28.md`.
+
+No accounts. No servers. Fully offline. Free.
+
+## How to run
+
+Open `index.html` directly in a browser (double-click), or serve the folder:
+
+```bash
+cd trailo
+python3 -m http.server 8123
+# open http://127.0.0.1:8123/
+```
+
+No build step, no dependencies, no network requests at all.
+
+## How it works
+
+1. **Set up** — pick a place (Park, Campsite, Garden, Beach), an age group
+   (Kids 5–8, Kids 9–12, Teens & Adults, Mixed Family), 2–4 teams
+   (name + colour), and a duration (15 / 20 / 30 minutes).
+2. **Hunt** — every team gets the same list of 12 things to find. Race the
+   clock, tap an item when you find it, and snap a photo as proof. The
+   timer is real (deadline-based, keeps running in the background) and can
+   be paused. The phone is passed between teams.
+3. **Vote** — when time is up, the group looks at every find together.
+   Any find can be disputed, then the group votes 👍 / 👎 on it.
+4. **Results** — standings, winner, and photo highlights. Play again with
+   the same setup, or start a new hunt.
+
+## The counting rule (shown in the app)
+
+- A find **with a photo** and no dispute counts.
+- A find **without a photo** needs a group vote to count.
+- A **disputed** find counts only if the group votes for it.
+- Votes: more 👍 than 👎 counts; more 👎 rejects; a tie counts only if
+  there is a photo. One vote per device per find (tap again to take it back).
+- Tie-break for the winner: whoever finished their last find first,
+  then fewest disputes.
+
+## The hunt lists
+
+16 lists (4 places × 4 age groups), 12 items each, hand-written in
+`data.js` with a hint per item. Lists are picked deterministically, so the
+same place + age group always gives the same list. Every list was verified
+by test to have 12 unique, age-suitable items.
+
+## Photos
+
+- Camera first (`getUserMedia`, rear camera), with a file-upload fallback
+  that works in any browser. Photos are downscaled on-device (max 640 px,
+  JPEG ~0.72) and stored only in `localStorage` — they never leave the phone.
+- If storage fills up, the app removes the oldest photos and tells you.
+
+## State
+
+The whole game is saved in `localStorage` (`trailo-save-v1`) on every
+change. Reload the page or close the browser mid-hunt and you can resume.
+"Save & exit to home" keeps the hunt; "New hunt" clears it.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | Screens (home, setup, hunt, vote, results, camera modal) |
+| `styles.css` | Mobile-first CSS, no external assets |
+| `data.js` | Places, age groups, hand-written item banks, list picker |
+| `logic.js` | Pure scoring/voting rules (no DOM — unit-tested) |
+| `app.js` | State machine, timer, camera, persistence |
+| `tests/unit.js` | Node unit tests: `node tests/unit.js` |
+| `tests/e2e.mjs` | Headless-Chrome end-to-end test (CDP, no deps): `node tests/e2e.mjs` |
+| `tests/test-photo.png` | Test image used by the e2e photo-upload check |
+| `VERIFICATION.md` | What was tested and the results |
+
+## Honest limitations
+
+- **One phone, pass-the-phone.** There is no live sync between phones;
+  teams share one device. That is the design (offline, no server).
+- **One vote per device.** The group votes together on one phone; the app
+  cannot stop someone voting twice on different phones, because there is
+  no server. For a family game this is fine.
+- **Photos live in `localStorage`.** A few dozen downscaled photos fit
+  (each ~40–90 KB); very long games with many photos may hit the browser
+  quota — the app drops the oldest photos first and warns you.
+- **Camera needs a real device.** The live camera path was verified to
+  *fail gracefully* (upload fallback) in headless Chrome, which has no
+  camera. It has not been tested on a physical phone camera yet.
+- **No service worker.** If you open it over HTTP, the first load needs
+  the network once; after that the open app works fully offline, and
+  opening it as a `file://` works fully offline from the start.
+- **English only.** The target audience (US parents 30–45) is English-speaking.
+- **No monetisation.** No payments, no ads, no accounts — by design.
