@@ -159,4 +159,112 @@ check("zoomCropRect: crop always stays inside the frame", function () {
   });
 });
 
+/* ---- i18n (tests/i18n) ---- */
+var I18N = require("../i18n.js");
+var LANGS = ["en", "id", "pt", "es"];
+
+check("i18n: every UI string exists in all 4 languages and is non-empty", function () {
+  var keys = Object.keys(I18N.STRINGS);
+  assert.ok(keys.length >= 80, "string count=" + keys.length);
+  keys.forEach(function (k) {
+    LANGS.forEach(function (l) {
+      var s = I18N.STRINGS[k][l];
+      assert.ok(typeof s === "string" && s.trim().length > 0, k + "/" + l + " empty");
+    });
+  });
+});
+
+check("i18n: {placeholders} in translations match English", function () {
+  var vars = function (s) { return (s.match(/\{\w+\}/g) || []).sort().join(","); };
+  Object.keys(I18N.STRINGS).forEach(function (k) {
+    LANGS.forEach(function (l) {
+      assert.strictEqual(vars(I18N.STRINGS[k][l]), vars(I18N.STRINGS[k].en), k + "/" + l);
+    });
+  });
+});
+
+check("i18n: every hunt item (90) has text + hint in all 4 languages, non-empty", function () {
+  var keys = Object.keys(I18N.ITEMS);
+  assert.strictEqual(keys.length, 90, "item count=" + keys.length);
+  keys.forEach(function (k) {
+    ["text", "hint"].forEach(function (field) {
+      LANGS.forEach(function (l) {
+        var s = I18N.ITEMS[k][field][l];
+        assert.ok(typeof s === "string" && s.trim().length > 0, k + "." + field + "/" + l + " empty");
+      });
+    });
+  });
+});
+
+check("i18n: every hunt-list item key resolves in the dictionary (all 16 lists)", function () {
+  PLACES.forEach(function (p) {
+    AGES.forEach(function (a) {
+      DATA.getHuntList(p, a).forEach(function (it) {
+        assert.ok(it.key, p + "/" + a + " item missing key: " + it.id);
+        assert.ok(I18N.ITEMS[it.key], p + "/" + a + " key not in dictionary: " + it.key);
+      });
+    });
+  });
+});
+
+check("i18n: places, ages, colors, durations complete in all 4 languages", function () {
+  Object.keys(I18N.PLACES).forEach(function (k) {
+    LANGS.forEach(function (l) {
+      assert.ok(I18N.PLACES[k].name[l] && I18N.PLACES[k].desc[l], "place " + k + "/" + l);
+    });
+  });
+  Object.keys(I18N.AGES).forEach(function (k) {
+    LANGS.forEach(function (l) {
+      assert.ok(I18N.AGES[k].label[l] && I18N.AGES[k].desc[l], "age " + k + "/" + l);
+    });
+  });
+  Object.keys(I18N.COLORS).forEach(function (k) {
+    LANGS.forEach(function (l) {
+      assert.ok(I18N.COLORS[k][l], "color " + k + "/" + l);
+    });
+  });
+  Object.keys(I18N.DURATIONS).forEach(function (k) {
+    LANGS.forEach(function (l) {
+      assert.ok(I18N.DURATIONS[k].sub[l], "duration " + k + "/" + l);
+    });
+  });
+});
+
+check("i18n: fallback — unknown language gives English, unknown key gives the key", function () {
+  assert.strictEqual(I18N.t("home.start", "xx"), "Start a hunt");
+  assert.strictEqual(I18N.t("home.start", "pt-BR"), "Start a hunt"); // locale variants are not codes
+  assert.strictEqual(I18N.t("no.such.key", "pt"), "no.such.key");
+  assert.strictEqual(I18N.t("home.start", "id"), "Mulai berburu");
+  assert.strictEqual(I18N.normalizeLang("pt"), "pt");
+  assert.strictEqual(I18N.normalizeLang("xx"), "en");
+  assert.strictEqual(I18N.getLang(), "en"); // no localStorage in Node
+  assert.strictEqual(I18N.setLang("xx"), "en");
+  assert.strictEqual(I18N.setLang("es"), "es");
+});
+
+check("i18n: itemText/itemHint fall back to stored English text when the key is unknown", function () {
+  // Pre-i18n saves have no key — the stored English text must render.
+  assert.strictEqual(I18N.itemText("no-such-key", "pt", "A red leaf"), "A red leaf");
+  assert.strictEqual(I18N.itemHint("no-such-key", "es", "Look under trees."), "Look under trees.");
+  assert.strictEqual(I18N.itemText("park-feather", "pt"), "Uma pena");
+  assert.strictEqual(I18N.itemHint("beach-jellyfish", "es"), "Solo mira — nunca toques.");
+  assert.strictEqual(I18N.placeName("beach", "id", "Beach"), "Pantai");
+  assert.strictEqual(I18N.placeName("no-such-place", "id", "Beach"), "Beach");
+});
+
+check("i18n: translations are real — no item text/hint is just copied English", function () {
+  ["id", "pt", "es"].forEach(function (l) {
+    Object.keys(I18N.ITEMS).forEach(function (k) {
+      assert.notStrictEqual(I18N.ITEMS[k].text[l], I18N.ITEMS[k].text.en, k + " text/" + l);
+      assert.notStrictEqual(I18N.ITEMS[k].hint[l], I18N.ITEMS[k].hint.en, k + " hint/" + l);
+    });
+    // Only two UI strings are legitimately identical across languages:
+    // "🔍 Zoom" (same word everywhere) and "#" (punctuation).
+    var identical = Object.keys(I18N.STRINGS).filter(function (k) {
+      return I18N.STRINGS[k][l] === I18N.STRINGS[k].en;
+    });
+    assert.deepStrictEqual(identical.sort(), ["camera.zoom", "results.thRank"], l + " identical=" + identical);
+  });
+});
+
 console.log("\n" + passed + " checks passed.");

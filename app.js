@@ -1,11 +1,18 @@
 /* Trailo — app logic. Vanilla JS, no build step, no server.
    State lives in localStorage ("trailo-save-v1") so a hunt survives a
-   reload and works fully offline. Photos are downscaled JPEG data URLs. */
+   reload and works fully offline. Photos are downscaled JPEG data URLs.
+   Languages: English (default), Bahasa Indonesia, Português (Brasil),
+   Español. The language is stored in localStorage ("trailo-lang") and
+   applies to every screen. Hunt items are stored by key and resolved
+   through TRAILO_I18N at render time, so switching language mid-hunt
+   re-renders the list; the stored English text/hint is the fallback
+   (saves made before languages existed have no key and render English). */
 (function () {
   "use strict";
   var SAVE_KEY = "trailo-save-v1";
   var MAX_PHOTO_PX = 640;
   var JPEG_QUALITY = 0.72;
+  var I18N = TRAILO_I18N;
 
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) {
@@ -15,6 +22,65 @@
     return e;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // ---------- language ----------
+  var lang = I18N.getLang();
+  function t(key, vars) { return I18N.t(key, lang, vars); }
+  function itemText(it) { return I18N.itemText(it.key, lang, it.text); }
+  function itemHint(it) { return I18N.itemHint(it.key, lang, it.hint); }
+  function placeName(k) { return I18N.placeName(k, lang, TRAILO_DATA.PLACES[k].name); }
+  function placeDesc(k) { return I18N.placeDesc(k, lang, TRAILO_DATA.PLACES[k].desc); }
+  function ageLabel(k) { return I18N.ageLabel(k, lang, TRAILO_DATA.AGE_GROUPS[k].label); }
+  function ageDesc(k) { return I18N.ageDesc(k, lang, TRAILO_DATA.AGE_GROUPS[k].desc); }
+  function colorName(n) { return I18N.colorName(n, lang, n); }
+  function durationSub(m) { return I18N.durationSub(m, lang, ""); }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = lang;
+    document.title = t("app.title");
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", t("app.description"));
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (node) {
+      node.textContent = t(node.getAttribute("data-i18n"));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-html]"), function (node) {
+      node.innerHTML = t(node.getAttribute("data-i18n-html"));
+    });
+  }
+  function renderLangBar() {
+    var bar = $("lang-bar");
+    if (!bar) return;
+    bar.innerHTML = "";
+    var globe = el("span", "lang-globe", "🌐");
+    globe.setAttribute("aria-hidden", "true");
+    bar.appendChild(globe);
+    I18N.SUPPORTED.forEach(function (code) {
+      var b = el("button", "lang-btn" + (lang === code ? " selected" : ""), I18N.LANGS[code].native);
+      b.type = "button";
+      b.setAttribute("data-lang", code);
+      b.setAttribute("aria-label", I18N.LANGS[code].label);
+      b.setAttribute("aria-pressed", lang === code ? "true" : "false");
+      b.onclick = function () { setLang(code); };
+      bar.appendChild(b);
+    });
+  }
+  function setLang(l) {
+    lang = I18N.setLang(l);
+    applyStaticI18n();
+    renderLangBar();
+    // Re-render the current screen so every string (including an
+    // in-progress hunt list) switches language.
+    if (state) {
+      if (state.phase === "hunt") renderHunt();
+      else if (state.phase === "vote") renderVote();
+      else if (state.phase === "results") renderResults();
+      else renderSetup();
+    } else if (draft) {
+      renderSetup();
+    } else {
+      renderHome();
+    }
+  }
 
   // ---------- state ----------
   var state = null;      // saved game state, or null
@@ -32,8 +98,8 @@
     return {
       place: "park", age: "mixed", durationMin: 20,
       teams: [
-        { name: "Team Red", color: TRAILO_DATA.TEAM_COLORS[0].hex },
-        { name: "Team Blue", color: TRAILO_DATA.TEAM_COLORS[1].hex }
+        { name: t("team.red"), color: TRAILO_DATA.TEAM_COLORS[0].hex },
+        { name: t("team.blue"), color: TRAILO_DATA.TEAM_COLORS[1].hex }
       ]
     };
   }
@@ -44,7 +110,7 @@
       return {
         name: t.name, color: t.color,
         items: list.map(function (it) {
-          return { id: it.id, text: it.text, hint: it.hint, found: false, photo: null, foundAt: null, disputed: false };
+          return { id: it.id, key: it.key, text: it.text, hint: it.hint, found: false, photo: null, foundAt: null, disputed: false };
         })
       };
     });
@@ -76,10 +142,10 @@
         var drop = photos.slice(0, Math.max(1, Math.ceil(photos.length / 2)));
         drop.forEach(function (p) { state.teams[p.ti].items[p.ii].photo = null; });
         localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-        toast("Storage is full — oldest photos were removed to keep playing.");
+        toast(t("storage.full"));
         return true;
       } catch (e2) {
-        toast("Could not save (storage full). Photos stay only for this session.");
+        toast(t("storage.saveFail"));
         return false;
       }
     }
@@ -99,11 +165,11 @@
 
   // ---------- helpers ----------
   function toast(msg) {
-    var t = $("toast");
-    t.textContent = msg;
-    t.classList.remove("hidden");
+    var tEl = $("toast");
+    tEl.textContent = msg;
+    tEl.classList.remove("hidden");
     if (toastHandle) clearTimeout(toastHandle);
-    toastHandle = setTimeout(function () { t.classList.add("hidden"); }, 3200);
+    toastHandle = setTimeout(function () { tEl.classList.add("hidden"); }, 3200);
   }
   function fmtTime(ms) {
     if (ms < 0) ms = 0;
@@ -167,36 +233,35 @@
     var po = $("place-options"); po.innerHTML = "";
     Object.keys(places).forEach(function (k) {
       var b = el("button", "opt" + (draft.place === k ? " selected" : ""));
-      b.innerHTML = '<span class="big">' + places[k].icon + '</span><strong>' + esc(places[k].name) + '</strong><span class="sub">' + esc(places[k].desc) + '</span>';
+      b.innerHTML = '<span class="big">' + places[k].icon + '</span><strong>' + esc(placeName(k)) + '</strong><span class="sub">' + esc(placeDesc(k)) + '</span>';
       b.onclick = function () { draft.place = k; renderSetup(); };
       po.appendChild(b);
     });
     var ao = $("age-options"); ao.innerHTML = "";
     Object.keys(TRAILO_DATA.AGE_GROUPS).forEach(function (k) {
-      var g = TRAILO_DATA.AGE_GROUPS[k];
       var b = el("button", "opt" + (draft.age === k ? " selected" : ""));
-      b.innerHTML = '<strong>' + esc(g.label) + '</strong><span class="sub">' + esc(g.desc) + '</span>';
+      b.innerHTML = '<strong>' + esc(ageLabel(k)) + '</strong><span class="sub">' + esc(ageDesc(k)) + '</span>';
       b.onclick = function () { draft.age = k; renderSetup(); };
       ao.appendChild(b);
     });
     var ts = $("team-setup"); ts.innerHTML = "";
-    draft.teams.forEach(function (t, i) {
+    draft.teams.forEach(function (team, i) {
       var row = el("div", "team-row");
-      var input = el("input"); input.type = "text"; input.value = t.name;
-      input.maxLength = 24; input.setAttribute("aria-label", "Team " + (i + 1) + " name");
-      input.oninput = function () { t.name = input.value.trim() || ("Team " + (i + 1)); };
+      var input = el("input"); input.type = "text"; input.value = team.name;
+      input.maxLength = 24; input.setAttribute("aria-label", t("setup.teamName", { n: i + 1 }));
+      input.oninput = function () { team.name = input.value.trim() || t("team.number", { n: i + 1 }); };
       row.appendChild(input);
       var sw = el("div", "swatches");
       TRAILO_DATA.TEAM_COLORS.forEach(function (c) {
-        var s = el("button", "swatch" + (t.color === c.hex ? " selected" : ""));
-        s.style.background = c.hex; s.title = c.name; s.setAttribute("aria-label", c.name);
-        s.onclick = function () { t.color = c.hex; renderSetup(); };
+        var s = el("button", "swatch" + (team.color === c.hex ? " selected" : ""));
+        s.style.background = c.hex; s.title = colorName(c.name); s.setAttribute("aria-label", colorName(c.name));
+        s.onclick = function () { team.color = c.hex; renderSetup(); };
         sw.appendChild(s);
       });
       row.appendChild(sw);
       if (draft.teams.length > 2) {
         var rm = el("button", "mini-btn", "✕");
-        rm.title = "Remove team";
+        rm.title = t("setup.removeTeam");
         rm.onclick = function () { draft.teams.splice(i, 1); renderSetup(); };
         row.appendChild(rm);
       }
@@ -206,7 +271,7 @@
     var doEl = $("duration-options"); doEl.innerHTML = "";
     TRAILO_DATA.DURATIONS.forEach(function (mins) {
       var b = el("button", "opt" + (draft.durationMin === mins ? " selected" : ""));
-      b.innerHTML = '<strong>' + mins + ' min</strong><span class="sub">' + (mins === 15 ? "Quick game" : mins === 20 ? "Classic" : "Long adventure") + '</span>';
+      b.innerHTML = '<strong>' + mins + ' min</strong><span class="sub">' + esc(durationSub(mins)) + '</span>';
       b.onclick = function () { draft.durationMin = mins; renderSetup(); };
       doEl.appendChild(b);
     });
@@ -216,43 +281,47 @@
   // ---------- hunt ----------
   function renderHunt() {
     stopTimerTick();
-    var place = TRAILO_DATA.PLACES[state.place];
-    var age = TRAILO_DATA.AGE_GROUPS[state.age];
-    $("hunt-meta").textContent = place.icon + " " + place.name + " · " + age.label + " · " + state.durationMin + " minutes · " + state.teams.length + " teams";
+    $("hunt-meta").textContent = t("hunt.meta", {
+      place: TRAILO_DATA.PLACES[state.place].icon + " " + placeName(state.place),
+      age: ageLabel(state.age),
+      minutes: state.durationMin,
+      teams: state.teams.length
+    });
     var tabs = $("team-tabs"); tabs.innerHTML = "";
-    state.teams.forEach(function (t, i) {
+    state.teams.forEach(function (tm, i) {
       var b = el("button", "teamtab" + (activeTeam === i ? " selected" : ""));
-      b.innerHTML = '<span class="dot" style="background:' + t.color + '"></span>' + esc(t.name) +
-        '<span class="score">' + foundCount(i) + " / 12 found</span>";
+      b.innerHTML = '<span class="dot" style="background:' + tm.color + '"></span>' + esc(tm.name) +
+        '<span class="score">' + esc(t("hunt.found", { n: foundCount(i) })) + '</span>';
       b.onclick = function () { activeTeam = i; renderHunt(); };
       tabs.appendChild(b);
     });
     var list = $("hunt-list"); list.innerHTML = "";
     var team = state.teams[activeTeam];
     team.items.forEach(function (it, idx) {
+      var text = itemText(it);
       var card = el("div", "item" + (it.found ? " found" : ""));
       var check = el("button", "check", it.found ? "✓" : "");
-      check.title = it.found ? "Mark as not found" : "Mark as found";
-      check.setAttribute("aria-label", (it.found ? "Unmark " : "Mark ") + it.text);
+      check.title = it.found ? t("hunt.markNotFound") : t("hunt.markFound");
+      check.setAttribute("aria-label", it.found ? t("hunt.unmarkAria", { item: text }) : t("hunt.markAria", { item: text }));
       check.onclick = function () { toggleFound(activeTeam, idx); };
       card.appendChild(check);
       var body = el("div", "body");
-      var txt = el("div", "text", (idx + 1) + ". " + it.text);
+      var txt = el("div", "text", (idx + 1) + ". " + text);
       body.appendChild(txt);
-      body.appendChild(el("div", "hint", it.hint));
+      body.appendChild(el("div", "hint", itemHint(it)));
       if (it.photo) {
-        var img = el("img", "thumb"); img.src = it.photo; img.alt = "Photo proof for " + it.text;
+        var img = el("img", "thumb"); img.src = it.photo; img.alt = t("hunt.photoAlt", { item: text });
         body.appendChild(img);
       } else if (it.found) {
-        body.appendChild(el("span", "badge warn", "No photo — needs a group vote"));
+        body.appendChild(el("span", "badge warn", t("hunt.noPhoto")));
       }
       if (it.found) {
         var acts = el("div", "actions");
-        var photoBtn = el("button", "mini-btn primary", it.photo ? "📸 Retake photo" : "📸 Add photo");
+        var photoBtn = el("button", "mini-btn primary", it.photo ? t("hunt.retakePhoto") : t("hunt.addPhoto"));
         photoBtn.onclick = function () { openCamera(activeTeam, idx); };
         acts.appendChild(photoBtn);
         if (it.photo) {
-          var rm = el("button", "mini-btn", "Remove photo");
+          var rm = el("button", "mini-btn", t("hunt.removePhoto"));
           rm.onclick = function () {
             it.photo = null; persist(); renderHunt();
           };
@@ -263,7 +332,7 @@
       card.appendChild(body);
       list.appendChild(card);
     });
-    $("btn-pause").textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+    $("btn-pause").textContent = state.paused ? t("hunt.resume") : t("hunt.pause");
     show("screen-hunt");
     startTimerTick();
   }
@@ -310,7 +379,7 @@
     state.deadline = null;
     persist();
     beep();
-    toast("Time's up! Time to vote together. ⏰");
+    toast(t("hunt.timesUp"));
     renderVote();
   }
 
@@ -375,7 +444,7 @@
         zoomMode = "digital"; zoomTrack = null;
         setupZoomSlider();
         applyZoom(level);
-        toast("Camera zoom is not available — using digital zoom instead.");
+        toast(t("camera.zoomFallback"));
       });
     } else if (zoomMode === "digital") {
       video.style.transform = level > 1 ? "scale(" + level + ")" : "";
@@ -401,13 +470,13 @@
     if (!it.found) { it.found = true; it.foundAt = Date.now(); }
     persist();
     closeCamera();
-    toast("Photo saved. 📸");
+    toast(t("camera.saved"));
     if (state.phase === "hunt") renderHunt();
   }
   function openCamera(teamIdx, itemIdx) {
     cameraTarget = { team: teamIdx, item: itemIdx };
     var it = state.teams[teamIdx].items[itemIdx];
-    $("camera-title").textContent = "Photo: " + it.text;
+    $("camera-title").textContent = t("camera.title", { item: itemText(it) });
     $("camera-error").classList.add("hidden");
     $("btn-snap").disabled = true;
     $("camera-video").classList.remove("hidden");
@@ -437,7 +506,7 @@
           setupZoomSlider();
         })
         .catch(function (err) {
-          var msg = "Camera not available here (" + (err && err.name ? err.name : "no camera") + "). Use “Or upload a photo” below — it works everywhere.";
+          var msg = t("camera.unavailable", { err: (err && err.name ? err.name : "no camera") });
           var e = $("camera-error");
           e.textContent = msg;
           e.classList.remove("hidden");
@@ -449,7 +518,7 @@
         });
     } else {
       var e2 = $("camera-error");
-      e2.textContent = "This browser has no camera support. Use “Or upload a photo” below — it works everywhere.";
+      e2.textContent = t("camera.noSupport");
       e2.classList.remove("hidden");
       video.classList.add("hidden");
       $("btn-snap").classList.add("hidden");
@@ -474,29 +543,30 @@
     var list = $("vote-list"); list.innerHTML = "";
     state.teams.forEach(function (team, ti) {
       var sec = el("div", "card");
-      sec.appendChild(el("h3", "", team.name + "  —  " + teamScore(ti) + " / 12 counting so far"));
+      sec.appendChild(el("h3", "", t("vote.counting", { team: team.name, n: teamScore(ti) })));
       var found = team.items.filter(function (it) { return it.found; });
       if (found.length === 0) {
-        sec.appendChild(el("p", "muted", "No finds yet — nothing to vote on."));
+        sec.appendChild(el("p", "muted", t("vote.noFinds")));
       }
       team.items.forEach(function (it) {
         if (!it.found) return;
+        var text = itemText(it);
         var vote = state.votes[voteKey(ti, it.id)] || { yes: 0, no: 0, mine: null };
         var status = TRAILO_LOGIC.itemStatus(it, vote);
         var box = el("div", "vote-item");
         var head = el("div", "");
-        head.innerHTML = "<strong>" + esc(it.text) + "</strong>";
+        head.innerHTML = "<strong>" + esc(text) + "</strong>";
         var badge = el("span", "badge " + (status === "accepted" ? "ok" : status === "rejected" ? "bad" : "warn"),
-          status === "accepted" ? "✓ Counts" : status === "rejected" ? "✕ Rejected" : "Needs a vote");
+          status === "accepted" ? t("vote.counts") : status === "rejected" ? t("vote.rejected") : t("vote.needsVote"));
         head.appendChild(badge);
         box.appendChild(head);
         if (it.photo) {
-          var img = el("img", "thumb"); img.src = it.photo; img.alt = "Photo proof for " + it.text;
+          var img = el("img", "thumb"); img.src = it.photo; img.alt = t("hunt.photoAlt", { item: text });
           box.appendChild(img);
         } else {
-          box.appendChild(el("p", "muted", "No photo attached."));
+          box.appendChild(el("p", "muted", t("vote.noPhoto")));
         }
-        var disp = el("button", "mini-btn", it.disputed ? "↩ Remove dispute" : "⚠ Dispute this find");
+        var disp = el("button", "mini-btn", it.disputed ? t("vote.removeDispute") : t("vote.dispute"));
         disp.onclick = function () {
           it.disputed = !it.disputed;
           persist(); renderVote();
@@ -504,13 +574,13 @@
         box.appendChild(disp);
         if (status === "pending" || it.disputed) {
           var btns = el("div", "vote-btns");
-          var yes = el("button", "btn yes" + (vote.mine === "yes" ? " chosen" : ""), "👍 Yes, it counts");
-          var no = el("button", "btn no" + (vote.mine === "no" ? " chosen" : ""), "👎 No, reject it");
+          var yes = el("button", "btn yes" + (vote.mine === "yes" ? " chosen" : ""), t("vote.yes"));
+          var no = el("button", "btn no" + (vote.mine === "no" ? " chosen" : ""), t("vote.no"));
           yes.onclick = function () { castVote(ti, it.id, "yes"); };
           no.onclick = function () { castVote(ti, it.id, "no"); };
           btns.appendChild(yes); btns.appendChild(no);
           box.appendChild(btns);
-          box.appendChild(el("div", "counts", "👍 " + vote.yes + "  ·  👎 " + vote.no + (vote.mine ? "  ·  your vote: " + (vote.mine === "yes" ? "👍" : "👎") : "")));
+          box.appendChild(el("div", "counts", "👍 " + vote.yes + "  ·  👎 " + vote.no + (vote.mine ? "  ·  " + t("vote.yourVote", { vote: vote.mine === "yes" ? "👍" : "👎" }) : "")));
         } else {
           box.appendChild(el("div", "counts", "👍 " + vote.yes + "  ·  👎 " + vote.no));
         }
@@ -566,14 +636,14 @@
     var wb = $("winner-box");
     wb.innerHTML = "";
     wb.appendChild(el("div", "trophy", "🏆"));
-    wb.appendChild(el("h2", "", winner.team.name + " wins!"));
-    wb.appendChild(el("p", "", winner.score + " of 12 finds counted."));
+    wb.appendChild(el("h2", "", t("results.wins", { team: winner.team.name })));
+    wb.appendChild(el("p", "", t("results.score", { n: winner.score })));
     if (rows.length > 1 && rows[1].score === winner.score) {
-      wb.appendChild(el("p", "muted", "It was a tie on finds — decided by who finished first."));
+      wb.appendChild(el("p", "muted", t("results.tieNote")));
     }
     var table = $("standings"); table.innerHTML = "";
     var head = el("tr", "");
-    head.innerHTML = "<th>#</th><th>Team</th><th style='text-align:right'>Finds</th><th style='text-align:right'>Disputes</th>";
+    head.innerHTML = "<th>" + esc(t("results.thRank")) + "</th><th>" + esc(t("results.thTeam")) + "</th><th style='text-align:right'>" + esc(t("results.thFinds")) + "</th><th style='text-align:right'>" + esc(t("results.thDisputes")) + "</th>";
     table.appendChild(head);
     rows.forEach(function (r, i) {
       var tr = el("tr", "");
@@ -590,13 +660,13 @@
       });
     });
     if (photos.length === 0) {
-      hl.appendChild(el("p", "muted", "No photos from counting finds — snap photos during the hunt to see them here."));
+      hl.appendChild(el("p", "muted", t("results.noPhotos")));
     } else {
       photos.slice(0, 8).forEach(function (p) {
-        var img = el("img", "thumb"); img.src = p.item.photo; img.alt = p.team.name + " — " + p.item.text;
+        var img = el("img", "thumb"); img.src = p.item.photo; img.alt = p.team.name + " — " + itemText(p.item);
         img.style.marginBottom = "4px";
         hl.appendChild(img);
-        hl.appendChild(el("p", "muted", p.team.name + " — " + p.item.text));
+        hl.appendChild(el("p", "muted", p.team.name + " — " + itemText(p.item)));
       });
     }
     state.phase = "results";
@@ -621,14 +691,14 @@
       if (draft.teams.length >= 4) return;
       var used = draft.teams.map(function (t) { return t.color; });
       var color = TRAILO_DATA.TEAM_COLORS.filter(function (c) { return used.indexOf(c.hex) === -1; })[0] || TRAILO_DATA.TEAM_COLORS[0];
-      draft.teams.push({ name: "Team " + (draft.teams.length + 1), color: color.hex });
+      draft.teams.push({ name: t("team.number", { n: draft.teams.length + 1 }), color: color.hex });
       renderSetup();
     };
     $("btn-begin").onclick = function () {
       state = newGameFromDraft(draft);
       activeTeam = 0;
       persist();
-      toast("Hunt started — good luck! 🧭");
+      toast(t("hunt.started"));
       renderHunt();
     };
     $("btn-pause").onclick = function () {
@@ -670,7 +740,7 @@
     };
     $("btn-snap").onclick = function () {
       var video = $("camera-video");
-      if (!video.videoWidth) { toast("Camera is not ready yet — try again in a second."); return; }
+      if (!video.videoWidth) { toast(t("camera.notReady")); return; }
       if (zoomMode === "digital" && zoomLevel > 1) {
         // Digital zoom: crop the centre of the frame so the saved photo
         // matches the zoomed preview (same window the user sees).
@@ -689,15 +759,15 @@
       var file = ev.target.files && ev.target.files[0];
       ev.target.value = "";
       if (!file) return;
-      if (file.type.indexOf("image/") !== 0) { toast("That file is not an image."); return; }
+      if (file.type.indexOf("image/") !== 0) { toast(t("camera.notImage")); return; }
       var reader = new FileReader();
       reader.onload = function () {
         var img = new Image();
         img.onload = function () { downscaleToDataURL(img, img.naturalWidth, img.naturalHeight, attachPhoto); };
-        img.onerror = function () { toast("Could not read that photo."); };
+        img.onerror = function () { toast(t("camera.cantReadPhoto")); };
         img.src = reader.result;
       };
-      reader.onerror = function () { toast("Could not read that file."); };
+      reader.onerror = function () { toast(t("camera.cantReadFile")); };
       reader.readAsDataURL(file);
     });
     document.addEventListener("visibilitychange", function () {
@@ -707,6 +777,8 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    applyStaticI18n();
+    renderLangBar();
     bind();
     renderHome();
   });

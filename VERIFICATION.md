@@ -5,7 +5,7 @@ are real test output, not estimates.
 
 ## 1. Unit tests — `node tests/unit.js`
 
-**Result: 18/18 checks passed.**
+**Result: 31/31 checks passed** (current file: 18 original + 5 zoom (§5a) + 8 i18n (§6a)).
 
 - All 16 place × age lists: exactly 12 items, no duplicates, every item
   has text + hint, ids well-formed.
@@ -162,3 +162,105 @@ the zoom control stays hidden there.
   Tatang's phone is the place to check it: open the camera, move the slider,
   and see whether the preview zooms smoothly (native) — either way the saved
   photo matches the preview.
+
+## 6. Four languages — English, Bahasa Indonesia, Português (Brasil), Español (28 Nov 2026)
+
+Tatang asked for a language menu so anyone can use Trailo. Four languages:
+English (default), Bahasa Indonesia, Português (Brasil), Español (neutral
+Latin American).
+
+What was built:
+- `i18n.js` (new): 90 UI strings + all 90 hunt items (text + hint each) +
+  places, age groups, team colours and durations, in all 4 languages.
+  Translations are hand-written, not machine output. Lookups fall back
+  English-first, then to the key itself — the UI never renders empty.
+  `getLang`/`setLang` store the choice in `localStorage` (`trailo-lang`);
+  unknown codes normalise to English.
+- `data.js`: every item got a stable slug `key` (e.g. `park-yellow-flower`);
+  the saved game stores the key plus the English text/hint.
+- `app.js`: items are resolved through the dictionary at render time, so
+  switching language mid-hunt re-renders the list (timer keeps running);
+  saves made before languages existed (no key) render their stored English
+  text. Static strings use `data-i18n` / `data-i18n-html` attributes.
+- Language bar at the top of every screen (🌐 English · Bahasa Indonesia ·
+  Português · Español), with the current language marked selected.
+- `build-single-file.py` (new): rebuilds `trailo-single-file.html` from the
+  sources (now 4 script blocks: data, logic, i18n, app). `tests/serve-lna.py`
+  (new): static test server that also answers the Local Network Access
+  opt-in headers.
+
+### 6a. Unit tests — `node tests/unit.js`
+**Result: 31/31 checks passed** (23 previous + 8 new i18n checks).
+- Every UI string exists in all 4 languages, non-empty; `{placeholders}`
+  in translations match English exactly.
+- Every hunt item (90) has text + hint in all 4 languages, non-empty.
+- Every hunt-list item key (all 16 lists) resolves in the dictionary.
+- Places, ages, colours, durations complete in all 4 languages.
+- Fallback: unknown language → English; unknown key → the key itself;
+  unknown item key → stored English text; `setLang("xx")` → `"en"`.
+- Translations are real: no item text/hint is just copied English in any
+  language; only two UI strings are legitimately identical everywhere
+  ("🔍 Zoom", "#").
+
+### 6b. Language E2E — `node tests/e2e-i18n.mjs` (new)
+Headless Chrome 159 (Playwright `chrome-headless-shell`), mobile viewport
+390×844. **Result: 23/23 checks passed** (final run; see §6d for the bug
+found on the way).
+- Default is English; the bar shows 4 languages.
+- Switch to Português: home, setup ("Prepare sua caça", "Praia") and the
+  Beach / 5–8 hunt list all render in Portuguese; choice stored.
+- Switch to Español mid-hunt: the list re-renders in Spanish, the timer
+  keeps counting (15:00 → 14:58), meta + pause button translated.
+- Reload: language (Español) and the hunt persist; resume button in Spanish.
+- Switch to Bahasa Indonesia, then back to English: list re-renders each
+  time; no empty item text/hint in any language tried.
+- Fallback: stored language `"xx"` renders English; missing key returns the
+  key itself.
+- Old save (item keys stripped, as in a pre-i18n save) resumes and renders
+  the stored English text.
+- The single-file build loads from `file://` with the language bar and
+  switches to Indonesian.
+- Hygiene: 0 JS exceptions, 0 console errors, 0 failed requests,
+  0 external requests.
+
+### 6c. Regressions after the language change
+- `node tests/unit.js`: **31/31** (above).
+- `node tests/e2e.mjs`: **36/36 checks passed** (same as before).
+- `node tests/e2e-zoom.mjs`: **22/22 checks passed** (same as before).
+- `trailo-single-file.html` rebuilt (`python3 build-single-file.py`,
+  125,757 bytes): 4 script blocks, all parse, no external references.
+
+### 6d. Bug found by testing — fixed and re-tested
+- **`t` is not a function (setup render crash).** The rewrite named the
+  translate function `t`, but `renderSetup` and `renderHunt` also used `t`
+  as the team parameter in `forEach(function (t, …))`. On the second setup
+  render (e.g. after picking a place), `t("setup.teamName", …)` called the
+  team object instead of the translator and threw — the duration options
+  never rendered (0 buttons) and the hunt could not be started from a
+  re-rendered setup screen. Found by the i18n E2E run, fixed by renaming
+  the parameters (`team` in setup, `tm` in hunt), re-tested: unit 31/31,
+  i18n E2E 23/23, old E2E 36/36, zoom E2E 22/22. Lesson: a translate
+  function named `t` must never share a name with a loop variable; unit
+  tests cannot catch DOM-scope shadowing — only the browser run caught it.
+- **Test-environment notes.** The Hatch Chrome 157 in `/opt/meta-chromium`
+  refuses to start without WebGL policy switches and blocks loopback
+  navigation (`ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`), so the browser
+  runs use the Playwright `chrome-headless-shell` 159
+  (`~/.cache/ms-playwright/chromium_headless_shell-1255/...`) on CDP port
+  9222 with `--no-proxy-server`, and the server is `tests/serve-lna.py`
+  (plain `http.server` plus the LNA opt-in headers) on 127.0.0.1:8123.
+  The zoom run additionally uses `--use-fake-device-for-media-stream`
+  `--use-fake-ui-for-media-stream`.
+
+### 6e. Not verified (stated honestly)
+- **Native-speaker review.** The Portuguese (Brasil) and Spanish (LatAm)
+  wording was written carefully but has not been reviewed by a native
+  speaker; worth a read-through by one before promoting it widely.
+- **Language menu on a real phone.** Verified in headless Chrome only; the
+  Pages deploy still needs a check on Tatang's phone (switch language, open
+  a hunt list).
+- **Observation, not a failure:** 3 dictionary items are never picked by any
+  list (`campsite-knot-in-a-rope`, `garden-compost-pile-or-heap`,
+  `beach-crab-or-a-crab-shell`) — pre-existing deterministic picker
+  behaviour, not caused by this change. They are translated anyway, so they
+  work if the picker ever changes.

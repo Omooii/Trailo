@@ -68,6 +68,20 @@ The whole game is saved in `localStorage` (`trailo-save-v1`) on every
 change. Reload the page or close the browser mid-hunt and you can resume.
 "Save & exit to home" keeps the hunt; "New hunt" clears it.
 
+## Languages
+
+Trailo speaks four languages: **English** (default), **Bahasa Indonesia**,
+**Português (Brasil)**, and **Español** (neutral Latin American). The
+language bar sits at the top of every screen (🌐 English · Bahasa Indonesia ·
+Português · Español); the choice is saved in `localStorage` (`trailo-lang`)
+and survives reloads. Everything is translated — every screen, button,
+instruction, toast, and all 16 hunt lists (12 items + hint each, 90 unique
+items). Switching language mid-hunt re-renders the list in the new language;
+the timer keeps running. Translations are hand-written, not machine output.
+If a string is ever missing in a language, English is shown instead — the
+UI never renders empty. Saves made before languages existed (items without
+a translation key) still render their stored English text.
+
 ## Files
 
 | File | What it is |
@@ -76,10 +90,14 @@ change. Reload the page or close the browser mid-hunt and you can resume.
 | `styles.css` | Mobile-first CSS, no external assets |
 | `data.js` | Places, age groups, hand-written item banks, list picker |
 | `logic.js` | Pure scoring/voting rules (no DOM — unit-tested) |
-| `app.js` | State machine, timer, camera, persistence |
-| `tests/unit.js` | Node unit tests: `node tests/unit.js` |
+| `i18n.js` | Translations: 4 languages, UI strings + all 90 hunt items, English fallback |
+| `app.js` | State machine, timer, camera, persistence, language switching |
+| `build-single-file.py` | Rebuilds `trailo-single-file.html` from the sources: `python3 build-single-file.py` |
+| `trailo-single-file.html` | The whole app in one file — double-click to open, works offline |
+| `tests/unit.js` | Node unit tests incl. dictionary completeness + fallback: `node tests/unit.js` |
 | `tests/e2e.mjs` | Headless-Chrome end-to-end test (CDP, no deps): `node tests/e2e.mjs` |
 | `tests/e2e-zoom.mjs` | Zoom end-to-end test with a fake camera (CDP): `node tests/e2e-zoom.mjs` |
+| `tests/e2e-i18n.mjs` | Language end-to-end test (CDP): `node tests/e2e-i18n.mjs` |
 | `tests/test-photo.png` | Test image used by the e2e photo-upload check |
 | `VERIFICATION.md` | What was tested and the results |
 
@@ -102,5 +120,8 @@ change. Reload the page or close the browser mid-hunt and you can resume.
 - **No service worker.** If you open it over HTTP, the first load needs
   the network once; after that the open app works fully offline, and
   opening it as a `file://` works fully offline from the start.
-- **English only.** The target audience (US parents 30–45) is English-speaking.
+- **Four languages, one still unverified on a phone.** English, Bahasa
+  Indonesia, Português (Brasil) and Español are verified in headless
+  Chrome (see VERIFICATION.md §6); a native speaker has not yet reviewed
+  the Portuguese/Spanish wording on a real phone.
 - **No monetisation.** No payments, no ads, no accounts — by design.
