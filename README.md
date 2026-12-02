@@ -2,7 +2,9 @@
 
 **A new outdoor scavenger hunt for your group, ready in ten seconds.**
 Built from the DECA "go" idea (id `31c51a0f-d4be-42a5-b996-cd3b040e4519`).
-Research behind it: `../research-parabola-trailo-2026-11-28.md`.
+Research behind it: DECA idea research, 28 Nov 2026 (Parábola vs Trailo comparison; the research notes live in the builder's workspace, not in this repo).
+
+**Try it live:** https://omooii.github.io/Trailo/
 
 No accounts. No servers. Fully offline. Free.
 
@@ -98,12 +100,11 @@ a translation key) still render their stored English text.
 | `tests/e2e.mjs` | Headless-Chrome end-to-end test (CDP, no deps): `node tests/e2e.mjs` |
 | `tests/e2e-zoom.mjs` | Zoom end-to-end test with a fake camera (CDP): `node tests/e2e-zoom.mjs` |
 | `tests/e2e-i18n.mjs` | Language end-to-end test (CDP): `node tests/e2e-i18n.mjs` |
-| `tests/test-photo.png` | Test image used by the e2e photo-upload check |
 | `VERIFICATION.md` | What was tested and the results |
 
 ## Honest limitations
 
-- **One phone, pass-the-phone.** There is no live sync between phones;
+- **Multiplayer is parked.** One phone, pass-the-phone. There is no live sync between phones;
   teams share one device. That is the design (offline, no server).
 - **One vote per device.** The group votes together on one phone; the app
   cannot stop someone voting twice on different phones, because there is
